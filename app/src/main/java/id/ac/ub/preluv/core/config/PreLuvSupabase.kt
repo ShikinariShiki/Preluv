@@ -11,7 +11,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 
 /**
  * Public Supabase & Google OAuth configuration sourced from BuildConfig (local.properties).
- * Never embeds service_role keys in the Android client.
+ * Only the public anon key is embedded in the Android client.
  */
 data class SupabaseConfig(
     val supabaseUrl: String = BuildConfig.SUPABASE_URL.trim(),

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import id.ac.ub.preluv.feature.admin.AdminGraphContributor
 import id.ac.ub.preluv.feature.auth.authGraphContributor
 import id.ac.ub.preluv.navigation.PreLuvNavHost
 import id.ac.ub.preluv.ui.theme.PreLuvTheme
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
                 PreLuvNavHost(
                     sessionProvider = appContainer.authSessionProvider,
                     authGraphBuilder = authGraphContributor,
+                    adminGraphBuilder = AdminGraphContributor,
                 )
             }
         }
