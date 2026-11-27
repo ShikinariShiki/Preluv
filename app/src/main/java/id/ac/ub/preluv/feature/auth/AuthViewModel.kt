@@ -76,6 +76,8 @@ class AuthViewModel(
     private val _events = MutableSharedFlow<AuthNavigationEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<AuthNavigationEvent> = _events.asSharedFlow()
 
+    private var awaitingOAuthCallback: Boolean = false
+
     init {
         viewModelScope.launch {
             sessionProvider.sessionState.collect { session ->
@@ -85,6 +87,11 @@ class AuthViewModel(
                         pendingAction = session.pendingAction,
                         recoveryEmail = state.recoveryEmail.ifBlank { session.email.orEmpty() },
                     )
+                }
+                if (awaitingOAuthCallback && session.isAuthenticated) {
+                    awaitingOAuthCallback = false
+                    _uiState.update { it.copy(isGoogleLoading = false, errorMessage = null) }
+                    handlePostAuthRouting(session)
                 }
             }
         }
@@ -252,17 +259,23 @@ class AuthViewModel(
                     _uiState.update { it.copy(isGoogleLoading = false) }
                     when {
                         outcome.session != null && outcome.session.isAuthenticated -> {
+                            awaitingOAuthCallback = false
                             handlePostAuthRouting(outcome.session)
                         }
-                        outcome.launchedOAuth && !outcome.oAuthUrl.isNullOrBlank() -> {
-                            _events.emit(AuthNavigationEvent.OpenOAuthUrl(outcome.oAuthUrl))
+                        outcome.launchedOAuth -> {
+                            awaitingOAuthCallback = true
+                            if (!outcome.oAuthUrl.isNullOrBlank()) {
+                                _events.emit(AuthNavigationEvent.OpenOAuthUrl(outcome.oAuthUrl))
+                            }
                         }
                         else -> {
+                            awaitingOAuthCallback = false
                             _uiState.update { it.copy(errorMessage = outcome.message) }
                         }
                     }
                 },
                 onFailure = { err ->
+                    awaitingOAuthCallback = false
                     _uiState.update {
                         it.copy(
                             isGoogleLoading = false,

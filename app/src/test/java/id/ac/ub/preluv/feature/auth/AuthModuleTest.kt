@@ -197,12 +197,90 @@ class AuthModuleTest {
         assertNull(viewModel.uiState.value.errorMessage)
     }
 
+    @Test
+    fun googleOAuthCallbackResumesPostAuthRoutingWhenSessionAuthenticates() = runTest(testDispatcher) {
+        val sessionProvider = FakeAuthSessionProvider(
+            initialState = AuthSessionState(),
+            listingStatuses = mutableMapOf(),
+        )
+        val repository = object : AuthRepository {
+            override val isSupabaseConfigured: Boolean = true
+            override suspend fun signInWithEmail(email: String, password: String): Result<AuthSessionState> =
+                Result.failure(UnsupportedOperationException())
+
+            override suspend fun signUpWithEmail(
+                fullName: String,
+                email: String,
+                password: String,
+            ): Result<SignUpOutcome> = Result.failure(UnsupportedOperationException())
+
+            override suspend fun signInWithGoogle(idToken: String?): Result<GoogleAuthOutcome> =
+                Result.success(
+                    GoogleAuthOutcome(
+                        launchedOAuth = true,
+                        session = null,
+                        oAuthUrl = null,
+                        message = "Mengalihkan ke masuk Google.",
+                    ),
+                )
+
+            override suspend fun sendRecoveryLink(
+                email: String,
+                mode: RecoveryRequestMode,
+            ): Result<String> = Result.failure(UnsupportedOperationException())
+
+            override suspend fun updateHomeDistrict(district: DistrictOption): Result<AuthSessionState> =
+                Result.failure(UnsupportedOperationException())
+
+            override suspend fun verifyPendingListingAvailability(listingId: String): Result<PendingListingPreview> =
+                Result.failure(UnsupportedOperationException())
+
+            override suspend fun refreshSession(): Result<AuthSessionState> =
+                sessionProvider.refreshSession()
+
+            override suspend fun signOut(): Result<Unit> =
+                sessionProvider.signOut()
+        }
+        val viewModel = AuthViewModel(repository = repository, sessionProvider = sessionProvider)
+        val emittedEvents = mutableListOf<AuthNavigationEvent>()
+        val collectJob = launch(testDispatcher) {
+            viewModel.events.collect { emittedEvents.add(it) }
+        }
+
+        viewModel.triggerGoogleSignIn()
+
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertTrue(emittedEvents.none { it is AuthNavigationEvent.OpenOAuthUrl })
+
+        sessionProvider.emitSession(
+            AuthSessionState(
+                isAuthenticated = true,
+                isGuest = false,
+                userId = "google-user-1",
+                email = "kevin.ub@student.ac.id",
+                displayName = "Kevin",
+                homeDistrictCode = null,
+                emailVerified = true,
+            ),
+        )
+        collectJob.cancel()
+
+        assertFalse(viewModel.uiState.value.isGoogleLoading)
+        assertNull(viewModel.uiState.value.errorMessage)
+        val nav = emittedEvents.lastOrNull() as? AuthNavigationEvent.NavigateTo
+        assertEquals(PreLuvRoutes.DISTRICT_PICKER, nav?.route)
+    }
+
     private class FakeAuthSessionProvider(
         initialState: AuthSessionState,
         private val listingStatuses: MutableMap<String, AvailabilityStatus>,
     ) : AuthSessionProvider {
         private val _sessionState = MutableStateFlow(initialState)
         override val sessionState: StateFlow<AuthSessionState> = _sessionState.asStateFlow()
+
+        fun emitSession(state: AuthSessionState) {
+            _sessionState.value = state
+        }
 
         override suspend fun refreshSession(): Result<AuthSessionState> =
             Result.success(_sessionState.value)

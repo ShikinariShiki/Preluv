@@ -206,22 +206,23 @@ class SupabaseAuthRepository(
             )
         }
 
-        val oauthUrl = client.auth.getOAuthUrl(Google, redirectUrl = AUTH_REDIRECT_URL)
-        runCatching {
+        val signInResult = runCatching {
             client.auth.signInWith(Google, redirectUrl = AUTH_REDIRECT_URL)
-        }.onSuccess {
+        }
+        if (signInResult.isSuccess) {
             val refreshed = sessionProvider.refreshSession().getOrNull()
             return@runCatching GoogleAuthOutcome(
                 launchedOAuth = true,
                 session = refreshed,
-                oAuthUrl = oauthUrl,
+                oAuthUrl = null,
                 message = "Mengalihkan ke masuk Google.",
             )
         }
 
+        val fallbackUrl = client.auth.getOAuthUrl(Google, redirectUrl = AUTH_REDIRECT_URL)
         GoogleAuthOutcome(
             launchedOAuth = true,
-            oAuthUrl = oauthUrl,
+            oAuthUrl = fallbackUrl,
             message = "Lanjutkan masuk Google di browser.",
         )
     }
