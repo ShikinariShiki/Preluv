@@ -1,0 +1,910 @@
+{
+  "variableCollections": {
+    "VariableCollectionId:1": {
+      "defaultModeId": "VariableCollectionId:1/mode1",
+      "hiddenFromPublishing": false,
+      "id": "VariableCollectionId:1",
+      "key": "VariableCollectionId:1",
+      "modes": [
+        {
+          "modeId": "VariableCollectionId:1/mode1",
+          "name": "Light"
+        },
+        {
+          "modeId": "VariableCollectionId:1/mode2",
+          "name": "Dark"
+        }
+      ],
+      "name": "PreLuv Tokens",
+      "remote": false,
+      "variableIds": [
+        "VariableID:1",
+        "VariableID:2",
+        "VariableID:3",
+        "VariableID:4",
+        "VariableID:5",
+        "VariableID:6",
+        "VariableID:7",
+        "VariableID:8",
+        "VariableID:9",
+        "VariableID:10",
+        "VariableID:11",
+        "VariableID:12",
+        "VariableID:13",
+        "VariableID:14",
+        "VariableID:15",
+        "VariableID:16",
+        "VariableID:17",
+        "VariableID:18",
+        "VariableID:19",
+        "VariableID:20",
+        "VariableID:21",
+        "VariableID:22",
+        "VariableID:23",
+        "VariableID:24",
+        "VariableID:25",
+        "VariableID:26",
+        "VariableID:27",
+        "VariableID:28",
+        "VariableID:29",
+        "VariableID:30",
+        "VariableID:31",
+        "VariableID:32",
+        "VariableID:33",
+        "VariableID:34"
+      ]
+    }
+  },
+  "variables": {
+    "VariableID:1": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.Background"
+      },
+      "description": "Kanvas dasar Light dan Dark",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:1",
+      "key": "VariableID:1",
+      "name": "color/background",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.9725490212440491,
+          "g": 0.9647058844566345,
+          "r": 0.9607843160629272
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.062745101749897,
+          "g": 0.05098039284348488,
+          "r": 0.04313725605607033
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:10": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.BorderSubtle"
+      },
+      "description": "Alpha border kartu tipis",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:10",
+      "key": "VariableID:10",
+      "name": "color/border/subtle",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.08235294371843338,
+          "g": 0.07450980693101883,
+          "r": 0.06666667014360428
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 0.12156862765550613,
+          "b": 1.0,
+          "g": 1.0,
+          "r": 1.0
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:11": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.BorderControl"
+      },
+      "description": "Garis tepi kontrol input",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:11",
+      "key": "VariableID:11",
+      "name": "color/border/control",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.6196078658103943,
+          "g": 0.5647059082984924,
+          "r": 0.5215686559677124
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.545098066329956,
+          "g": 0.45490196347236633,
+          "r": 0.3921568691730499
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:12": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.StatusReservedBg"
+      },
+      "description": "Latar badge pending",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:12",
+      "key": "VariableID:12",
+      "name": "color/status/reserved_bg",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.7803921699523926,
+          "g": 0.9529411792755127,
+          "r": 0.9960784316062927
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.04313725605607033,
+          "g": 0.16862745583057404,
+          "r": 0.23137255012989044
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:13": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.StatusReservedFg"
+      },
+      "description": "Teks badge pending",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:13",
+      "key": "VariableID:13",
+      "name": "color/status/reserved_fg",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.054901961237192154,
+          "g": 0.3019607961177826,
+          "r": 0.5215686559677124
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.3019607961177826,
+          "g": 0.8274509906768799,
+          "r": 0.9882352948188782
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:14": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.StatusErrorBg"
+      },
+      "description": "Latar error",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:14",
+      "key": "VariableID:14",
+      "name": "color/status/error_bg",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.886274516582489,
+          "g": 0.886274516582489,
+          "r": 0.9960784316062927
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.09803921729326248,
+          "g": 0.08235294371843338,
+          "r": 0.24705882370471954
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:15": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.StatusErrorFg"
+      },
+      "description": "Teks error",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:15",
+      "key": "VariableID:15",
+      "name": "color/status/error_fg",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.10588235408067703,
+          "g": 0.10588235408067703,
+          "r": 0.6000000238418579
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.6470588445663452,
+          "g": 0.6470588445663452,
+          "r": 0.9882352948188782
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:16": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.StatusClosedBg"
+      },
+      "description": "Latar selesai/terjual",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:16",
+      "key": "VariableID:16",
+      "name": "color/status/closed_bg",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.9372549057006836,
+          "g": 0.9254902005195618,
+          "r": 0.9098039269447327
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.20392157137393951,
+          "g": 0.16078431904315948,
+          "r": 0.13725490868091583
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:17": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.StatusClosedFg"
+      },
+      "description": "Teks selesai/terjual",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:17",
+      "key": "VariableID:17",
+      "name": "color/status/closed_fg",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.40392157435417175,
+          "g": 0.3294117748737335,
+          "r": 0.27843138575553894
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.7215686440467834,
+          "g": 0.6392157077789307,
+          "r": 0.5803921818733215
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:18": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space4"
+      },
+      "description": "Spasi mikro 4 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:18",
+      "key": "VariableID:18",
+      "name": "space/4",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 4.0,
+        "VariableCollectionId:1/mode2": 4.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:19": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space8"
+      },
+      "description": "Spasi rapat 8 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:19",
+      "key": "VariableID:19",
+      "name": "space/8",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 8.0,
+        "VariableCollectionId:1/mode2": 8.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:2": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.Surface"
+      },
+      "description": "Permukaan kartu dan panel",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:2",
+      "key": "VariableID:2",
+      "name": "color/surface",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 1.0,
+          "g": 1.0,
+          "r": 1.0
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.125490203499794,
+          "g": 0.09803921729326248,
+          "r": 0.08235294371843338
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:20": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space12"
+      },
+      "description": "Spasi antar elemen 12 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:20",
+      "key": "VariableID:20",
+      "name": "space/12",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 12.0,
+        "VariableCollectionId:1/mode2": 12.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:21": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space16"
+      },
+      "description": "Margin layar 16 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:21",
+      "key": "VariableID:21",
+      "name": "space/16",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 16.0,
+        "VariableCollectionId:1/mode2": 16.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:22": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space20"
+      },
+      "description": "Margin horizontal 20 pt",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:22",
+      "key": "VariableID:22",
+      "name": "space/20",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 20.0,
+        "VariableCollectionId:1/mode2": 20.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:23": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space24"
+      },
+      "description": "Jarak antar blok 24 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:23",
+      "key": "VariableID:23",
+      "name": "space/24",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 24.0,
+        "VariableCollectionId:1/mode2": 24.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:24": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space32"
+      },
+      "description": "Pemisah seksi 32 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:24",
+      "key": "VariableID:24",
+      "name": "space/32",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 32.0,
+        "VariableCollectionId:1/mode2": 32.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:25": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.Space40"
+      },
+      "description": "Ruang napas 40 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:25",
+      "key": "VariableID:25",
+      "name": "space/40",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 40.0,
+        "VariableCollectionId:1/mode2": 40.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:26": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShapes.Small"
+      },
+      "description": "Radius thumbnail dan input 10 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:26",
+      "key": "VariableID:26",
+      "name": "radius/sm",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 10.0,
+        "VariableCollectionId:1/mode2": 10.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:27": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShapes.Medium"
+      },
+      "description": "Radius kartu 16 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:27",
+      "key": "VariableID:27",
+      "name": "radius/md",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 16.0,
+        "VariableCollectionId:1/mode2": 16.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:28": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShapes.Large"
+      },
+      "description": "Radius kartu luar/sheet 24 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:28",
+      "key": "VariableID:28",
+      "name": "radius/lg",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 24.0,
+        "VariableCollectionId:1/mode2": 24.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:29": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvDimens.TouchMin"
+      },
+      "description": "Target sentuh minimum 48 dp",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:29",
+      "key": "VariableID:29",
+      "name": "touch/min",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 48.0,
+        "VariableCollectionId:1/mode2": 48.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:3": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.Stage"
+      },
+      "description": "Panggung foto produk 4:5",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:3",
+      "key": "VariableID:3",
+      "name": "color/stage",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.9529411792755127,
+          "g": 0.9372549057006836,
+          "r": 0.9254902005195618
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.18431372940540314,
+          "g": 0.14509804546833038,
+          "r": 0.12156862765550613
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:30": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShowcase.DeviceWidth"
+      },
+      "description": "Lebar iPhone 16 Pro 402 pt",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:30",
+      "key": "VariableID:30",
+      "name": "device/width",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 402.0,
+        "VariableCollectionId:1/mode2": 402.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:31": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShowcase.DeviceHeight"
+      },
+      "description": "Tinggi iPhone 16 Pro 874 pt",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:31",
+      "key": "VariableID:31",
+      "name": "device/height",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 874.0,
+        "VariableCollectionId:1/mode2": 874.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:32": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShowcase.DeviceRadius"
+      },
+      "description": "Radius sudut iPhone 16 Pro 55 pt",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:32",
+      "key": "VariableID:32",
+      "name": "device/radius",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 55.0,
+        "VariableCollectionId:1/mode2": 55.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:33": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShowcase.StatusBarHeight"
+      },
+      "description": "Apple HIG Status Bar 59 pt",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:33",
+      "key": "VariableID:33",
+      "name": "device/status_bar",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 59.0,
+        "VariableCollectionId:1/mode2": 59.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:34": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvShowcase.HomeIndicatorArea"
+      },
+      "description": "Home Indicator bawah 34 pt",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:34",
+      "key": "VariableID:34",
+      "name": "device/home_indicator",
+      "remote": false,
+      "resolvedType": "FLOAT",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": 34.0,
+        "VariableCollectionId:1/mode2": 34.0
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:4": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.TextPrimary"
+      },
+      "description": "Teks utama kontras tinggi",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:4",
+      "key": "VariableID:4",
+      "name": "color/text/primary",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.08235294371843338,
+          "g": 0.07450980693101883,
+          "r": 0.06666667014360428
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.9764705896377563,
+          "g": 0.9647058844566345,
+          "r": 0.95686274766922
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:5": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.TextSecondary"
+      },
+      "description": "Teks label dan waktu",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:5",
+      "key": "VariableID:5",
+      "name": "color/text/secondary",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.43921568989753723,
+          "g": 0.3921568691730499,
+          "r": 0.35686275362968445
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.6980392336845398,
+          "g": 0.6431372761726379,
+          "r": 0.6039215922355652
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:6": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.ActionPrimary"
+      },
+      "description": "Aksen utama Alpine Emerald",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:6",
+      "key": "VariableID:6",
+      "name": "color/action/primary",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.3137255012989044,
+          "g": 0.41960784792900085,
+          "r": 0.054901961237192154
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.46666666865348816,
+          "g": 0.6392157077789307,
+          "r": 0.08627451211214066
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:7": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.ActionSelected"
+      },
+      "description": "Latar chip aktif dan Tersedia",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:7",
+      "key": "VariableID:7",
+      "name": "color/action/selected",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.9372549057006836,
+          "g": 0.95686274766922,
+          "r": 0.9019607901573181
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.1921568661928177,
+          "g": 0.239215686917305,
+          "r": 0.07058823853731155
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:8": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.ActionSelectedFg"
+      },
+      "description": "Teks chip terpilih",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:8",
+      "key": "VariableID:8",
+      "name": "color/action/selected_fg",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.25882354378700256,
+          "g": 0.3450980484485626,
+          "r": 0.04313725605607033
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.6745098233222961,
+          "g": 0.9372549057006836,
+          "r": 0.5254902243614197
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    },
+    "VariableID:9": {
+      "codeSyntax": {
+        "ANDROID": "PreLuvColors.InkDark"
+      },
+      "description": "Pil aksi kontras tinggi",
+      "hiddenFromPublishing": false,
+      "id": "VariableID:9",
+      "key": "VariableID:9",
+      "name": "color/ink/dark",
+      "remote": false,
+      "resolvedType": "COLOR",
+      "scopes": [
+        "ALL_SCOPES"
+      ],
+      "valuesByMode": {
+        "VariableCollectionId:1/mode1": {
+          "a": 1.0,
+          "b": 0.08235294371843338,
+          "g": 0.07450980693101883,
+          "r": 0.06666667014360428
+        },
+        "VariableCollectionId:1/mode2": {
+          "a": 1.0,
+          "b": 0.9764705896377563,
+          "g": 0.9647058844566345,
+          "r": 0.95686274766922
+        }
+      },
+      "variableCollectionId": "VariableCollectionId:1"
+    }
+  }
+}

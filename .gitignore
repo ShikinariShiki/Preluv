@@ -1,0 +1,22 @@
+# Gradle & Android Studio
+.gradle/
+build/
+*/build/
+.idea/
+*.iml
+.cxx/
+captures/
+
+# Local secrets & keystore (NEVER commit)
+local.properties
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~

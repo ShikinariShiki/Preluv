@@ -1,0 +1,8 @@
+# Salin file ini menjadi local.properties (jangan pernah commit local.properties)
+# Isi sdk.dir sesuai lokasi Android SDK di komputer masing-masing.
+sdk.dir=C:\\Users\\USER\\AppData\\Local\\Android\\Sdk
+
+# Isi kredensial publik Supabase (JANGAN PERNAH memakai kunci service_role di aplikasi Android)
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_ANON_KEY=your-supabase-anon-or-publishable-key
+GOOGLE_WEB_CLIENT_ID=your-google-oauth-web-client-id.apps.googleusercontent.com
