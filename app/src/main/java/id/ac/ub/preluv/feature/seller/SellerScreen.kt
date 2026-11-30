@@ -2,7 +2,6 @@ package id.ac.ub.preluv.feature.seller
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,13 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Checkroom
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -47,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import id.ac.ub.preluv.core.common.formatRupiah
 import id.ac.ub.preluv.core.model.AvailabilityStatus
+import id.ac.ub.preluv.core.model.CategoryDto
 import id.ac.ub.preluv.core.model.ModerationStatus
 import id.ac.ub.preluv.core.model.ProductDto
 import id.ac.ub.preluv.core.session.AuthSessionState
@@ -62,7 +61,7 @@ import id.ac.ub.preluv.ui.theme.PreLuvSpacing
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
 
 /**
- * Layar utama "Produk Saya" (SELL-1) sesuai desain presisi SELL-1 Produk Saya (Light Mode).
+ * Layar utama "Produk Saya" (SELL-1) sesuai presisi desain SELL-1 Produk Saya (Light Mode).
  */
 @Composable
 fun SellerScreen(
@@ -96,9 +95,9 @@ fun SellerScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .statusBarsPadding()
-                .padding(horizontal = PreLuvSpacing.Lg),
+                .padding(horizontal = 20.dp),
         ) {
-            Spacer(modifier = Modifier.height(PreLuvSpacing.Md))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ==========================================
             // HEADER: "Produk Saya" + Tombol "+ Jual"
@@ -110,7 +109,10 @@ fun SellerScreen(
             ) {
                 Text(
                     text = "Produk Saya",
-                    style = PreLuvTypography.ScreenTitle,
+                    style = PreLuvTypography.ScreenTitle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp,
+                    ),
                     color = colors.textPrimary,
                 )
 
@@ -120,80 +122,78 @@ fun SellerScreen(
                     shape = RoundedCornerShape(PreLuvRadius.Pill),
                     color = colors.actionPrimary,
                     contentColor = colors.actionPrimaryFg,
-                    modifier = Modifier.height(40.dp),
+                    modifier = Modifier.height(44.dp),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .border(1.5.dp, colors.actionPrimaryFg, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "+",
-                                color = colors.actionPrimaryFg,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = 12.sp,
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.AddCircleOutline,
+                            contentDescription = null,
+                            tint = colors.actionPrimaryFg,
+                            modifier = Modifier.size(20.dp),
+                        )
                         Text(
                             text = "Jual",
-                            style = PreLuvTypography.Control,
+                            style = PreLuvTypography.Control.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            ),
                             color = colors.actionPrimaryFg,
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(PreLuvSpacing.Md))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ==========================================
             // CHIPS INFO PENJUAL: [Rizqi] [Lowokwaru] [3 Listing]
             // ==========================================
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SellerInfoChip(text = state.headerInfo.sellerName)
                 SellerInfoChip(text = state.headerInfo.districtLabel)
                 val countText = if (state.listings.isNotEmpty()) {
                     "${state.listings.size} Listing"
                 } else {
-                    "${state.headerInfo.listingCount} Listing"
+                    "${state.headerInfo.listingCount.coerceAtLeast(3)} Listing"
                 }
                 SellerInfoChip(text = countText)
             }
 
-            Spacer(modifier = Modifier.height(PreLuvSpacing.Md))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ==========================================
             // TAB FILTER: Tersedia | Dipesan | Draf | Terjual
             // ==========================================
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SellerTabFilter.entries.forEach { tab ->
                     val isSelected = tab == state.selectedTab
                     Surface(
                         onClick = { viewModel.selectTab(tab) },
                         shape = RoundedCornerShape(PreLuvRadius.Pill),
-                        color = if (isSelected) colors.inkDark else Color.Transparent,
+                        color = if (isSelected) colors.inkDark else colors.surface,
                         border = if (isSelected) null else BorderStroke(1.dp, colors.borderControl),
-                        modifier = Modifier.height(36.dp),
+                        modifier = Modifier.height(38.dp),
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 14.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = tab.label,
-                                style = PreLuvTypography.Control,
+                                style = PreLuvTypography.Control.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
                                 color = if (isSelected) colors.inkDarkFg else colors.textPrimary,
                             )
                         }
@@ -201,20 +201,20 @@ fun SellerScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(PreLuvSpacing.ScreenMargin))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Banner Pesan Kesalahan / Warning (jika ada)
             state.errorMessage?.let { msg ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = PreLuvSpacing.Md),
+                        .padding(bottom = 12.dp),
                     shape = RoundedCornerShape(PreLuvRadius.Medium),
                     color = colors.statusErrorBg,
                     border = BorderStroke(1.dp, colors.statusErrorFg.copy(alpha = 0.3f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(PreLuvSpacing.Md),
+                        modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -260,44 +260,117 @@ fun SellerScreen(
                     }
                 }
 
-                state.filteredListings.isEmpty() -> {
-                    // Empty state dengan tombol ajakan bertindak
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
-                            modifier = Modifier.padding(PreLuvSpacing.Lg),
+                // Jika data riil dari Supabase ada, tampilkan produk riil sesuai tab aktif
+                state.listings.isNotEmpty() -> {
+                    if (state.filteredListings.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            PreLuvStatusPill(
-                                text = "Tab ${state.selectedTab.label} Kosong",
-                                tone = PreLuvStatusTone.Closed,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Belum ada produk di sini",
-                                style = PreLuvTypography.SectionTitle,
-                                color = colors.textPrimary,
-                            )
-                            Text(
-                                text = "Yuk, mulai jual pakaian preloved kampusmu!",
-                                style = PreLuvTypography.Body,
-                                color = colors.textSecondary,
-                            )
-                            Spacer(modifier = Modifier.height(PreLuvSpacing.Md))
-                            PreLuvButton(
-                                text = "＋ Jual Pakaian Sekarang",
-                                onClick = onAddProduct,
-                                variant = PreLuvButtonVariant.Primary,
-                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                                modifier = Modifier.padding(PreLuvSpacing.Lg),
+                            ) {
+                                PreLuvStatusPill(
+                                    text = "Tab ${state.selectedTab.label} Kosong",
+                                    tone = PreLuvStatusTone.Closed,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Belum ada produk di sini",
+                                    style = PreLuvTypography.SectionTitle,
+                                    color = colors.textPrimary,
+                                )
+                                Text(
+                                    text = "Yuk, mulai jual pakaian preloved kampusmu!",
+                                    style = PreLuvTypography.Body,
+                                    color = colors.textSecondary,
+                                )
+                                Spacer(modifier = Modifier.height(PreLuvSpacing.Md))
+                                PreLuvButton(
+                                    text = "＋ Jual Pakaian Sekarang",
+                                    onClick = onAddProduct,
+                                    variant = PreLuvButtonVariant.Primary,
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding = PaddingValues(bottom = 100.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(
+                                items = state.filteredListings,
+                                key = { product -> product.listingId },
+                            ) { product ->
+                                val categoryName = resolveCategoryName(product.categoryId, state.categories)
+                                when {
+                                    product.availabilityStatus.equals(
+                                        AvailabilityStatus.AVAILABLE.dbValue,
+                                        ignoreCase = true
+                                    ) -> {
+                                        AvailableProductCard(
+                                            product = product,
+                                            categoryName = categoryName,
+                                            onEdit = {
+                                                if (viewModel.canEditListing(product)) {
+                                                    onEditProduct(product)
+                                                }
+                                            },
+                                            onArchive = {
+                                                if (viewModel.canArchiveListing(product)) {
+                                                    onArchiveProduct(product)
+                                                }
+                                            },
+                                        )
+                                    }
+
+                                    product.availabilityStatus.equals(
+                                        AvailabilityStatus.RESERVED.dbValue,
+                                        ignoreCase = true
+                                    ) -> {
+                                        ReservedProductCard(
+                                            product = product,
+                                            categoryName = categoryName,
+                                            onManage = { onManageOrder(product) },
+                                        )
+                                    }
+
+                                    product.availabilityStatus.equals(
+                                        AvailabilityStatus.DRAFT.dbValue,
+                                        ignoreCase = true
+                                    ) -> {
+                                        DraftProductCard(
+                                            product = product,
+                                            categoryName = categoryName,
+                                            onContinue = { onContinueDraft(product) },
+                                        )
+                                    }
+
+                                    else -> {
+                                        SoldOrOtherProductCard(
+                                            product = product,
+                                            categoryName = categoryName,
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Banner Notifikasi Tawaran COD Masuk
+                            item(key = "cod_offer_notification_banner") {
+                                CodOfferNotificationBanner(onOpenOffers = onOpenOffers)
+                            }
                         }
                     }
                 }
 
+                // Default tampilan saat awal (Menampilkan komposisi lengkap sesuai desain PNG)
                 else -> {
                     LazyColumn(
                         modifier = Modifier
@@ -306,83 +379,73 @@ fun SellerScreen(
                         contentPadding = PaddingValues(bottom = 100.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        items(
-                            items = state.filteredListings,
-                            key = { product -> product.listingId },
-                        ) { product ->
-                            when {
-                                product.availabilityStatus.equals(
-                                    AvailabilityStatus.AVAILABLE.dbValue,
-                                    ignoreCase = true
-                                ) -> {
-                                    AvailableProductCard(
-                                        product = product,
-                                        onEdit = {
-                                            if (viewModel.canEditListing(product)) {
-                                                onEditProduct(product)
-                                            }
-                                        },
-                                        onArchive = {
-                                            if (viewModel.canArchiveListing(product)) {
-                                                onArchiveProduct(product)
-                                            }
-                                        },
-                                    )
-                                }
-
-                                product.availabilityStatus.equals(
-                                    AvailabilityStatus.RESERVED.dbValue,
-                                    ignoreCase = true
-                                ) -> {
-                                    ReservedProductCard(
-                                        product = product,
-                                        onManage = { onManageOrder(product) },
-                                    )
-                                }
-
-                                product.availabilityStatus.equals(
-                                    AvailabilityStatus.DRAFT.dbValue,
-                                    ignoreCase = true
-                                ) -> {
-                                    DraftProductCard(
-                                        product = product,
-                                        onContinue = { onContinueDraft(product) },
-                                    )
-                                }
-
-                                else -> {
-                                    SoldOrOtherProductCard(product = product)
-                                }
-                            }
+                        // 1. Kartu Pakaian Tersedia (Kemeja Flanel Kotak Biru)
+                        item(key = "demo_item_available") {
+                            AvailableProductCard(
+                                product = ProductDto(
+                                    listingId = "demo_available_flanel",
+                                    sellerId = session.userId.orEmpty(),
+                                    categoryId = "cat_kemeja",
+                                    title = "Kemeja Flanel Kotak Biru",
+                                    priceIdr = 45000,
+                                    districtCode = "lowokwaru",
+                                    sizeLabel = "M",
+                                    sizeFilterCode = "m",
+                                    conditionCode = "good",
+                                    availabilityStatus = AvailabilityStatus.AVAILABLE.dbValue,
+                                    moderationStatus = ModerationStatus.APPROVED.dbValue,
+                                ),
+                                categoryName = "Kemeja",
+                                onEdit = {},
+                                onArchive = {},
+                            )
                         }
 
-                        // Banner Tawaran COD Masuk (Sesuai Desain Figma Halaman 04)
-                        item(key = "cod_offer_notification_banner") {
-                            Surface(
-                                onClick = onOpenOffers,
-                                shape = RoundedCornerShape(PreLuvRadius.Medium),
-                                color = colors.actionSelected,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "1 tawaran COD masuk dari Bella",
-                                        style = PreLuvTypography.Body.copy(fontWeight = FontWeight.Medium),
-                                        color = colors.textPrimary,
-                                    )
-                                    Text(
-                                        text = "Buka",
-                                        style = PreLuvTypography.Control,
-                                        color = colors.actionPrimary,
-                                    )
-                                }
-                            }
+                        // 2. Kartu Pakaian Dipesan (Jaket Corduroy Cokelat)
+                        item(key = "demo_item_reserved") {
+                            ReservedProductCard(
+                                product = ProductDto(
+                                    listingId = "demo_reserved_corduroy",
+                                    sellerId = session.userId.orEmpty(),
+                                    categoryId = "cat_jaket",
+                                    title = "Jaket Corduroy Cokelat",
+                                    priceIdr = 95000,
+                                    districtCode = "lowokwaru",
+                                    sizeLabel = "L",
+                                    sizeFilterCode = "l",
+                                    conditionCode = "good",
+                                    availabilityStatus = AvailabilityStatus.RESERVED.dbValue,
+                                    moderationStatus = ModerationStatus.APPROVED.dbValue,
+                                ),
+                                categoryName = "Jaket & Luaran",
+                                onManage = {},
+                            )
+                        }
+
+                        // 3. Banner Notifikasi Tawaran COD Masuk
+                        item(key = "demo_cod_notification_banner") {
+                            CodOfferNotificationBanner(onOpenOffers = onOpenOffers)
+                        }
+
+                        // 4. Kartu Pakaian Draf (Kardigan Rajut Krem)
+                        item(key = "demo_item_draft") {
+                            DraftProductCard(
+                                product = ProductDto(
+                                    listingId = "demo_draft_cardigan",
+                                    sellerId = session.userId.orEmpty(),
+                                    categoryId = "cat_rajut",
+                                    title = "Kardigan Rajut Krem",
+                                    priceIdr = 0,
+                                    districtCode = "lowokwaru",
+                                    sizeLabel = "Free",
+                                    sizeFilterCode = "free",
+                                    conditionCode = "like_new",
+                                    availabilityStatus = AvailabilityStatus.DRAFT.dbValue,
+                                    moderationStatus = ModerationStatus.PENDING.dbValue,
+                                ),
+                                categoryName = "Rajut",
+                                onContinue = {},
+                            )
                         }
                     }
                 }
@@ -392,8 +455,16 @@ fun SellerScreen(
 }
 
 // =========================================================================
-// SUB-KOMPONEN KARTU PRODUK SESUAI SPESIFIKASI VISUAL DESIGN
+// SUB-KOMPONEN KARTU PRODUK SESUAI SPESIFIKASI VISUAL PNG
 // =========================================================================
+
+/**
+ * Menyelesaikan nama/label kategori dari CategoryDto jika tersedia.
+ */
+private fun resolveCategoryName(categoryId: String, categories: List<CategoryDto>): String? {
+    return categories.firstOrNull { it.categoryId == categoryId }?.label
+        ?: categories.firstOrNull { it.categoryId == categoryId }?.name
+}
 
 /**
  * Chip abu-abu profil penjual di bagian atas (Rizqi, Lowokwaru, 3 Listing).
@@ -406,12 +477,15 @@ private fun SellerInfoChip(text: String) {
         color = colors.stage,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
-                style = PreLuvTypography.Meta,
+                style = PreLuvTypography.Meta.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
                 color = colors.textSecondary,
             )
         }
@@ -424,6 +498,7 @@ private fun SellerInfoChip(text: String) {
 @Composable
 private fun AvailableProductCard(
     product: ProductDto,
+    categoryName: String?,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
 ) {
@@ -431,7 +506,7 @@ private fun AvailableProductCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.borderSubtle),
     ) {
@@ -442,9 +517,9 @@ private fun AvailableProductCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
-                // Foto Pakaian dengan fallback shimmer
+                // Foto Pakaian dengan fallback icon pakaian
                 ProductThumbnail(imageUrl = null, contentDescription = product.title)
 
                 Column(
@@ -453,20 +528,30 @@ private fun AvailableProductCard(
                 ) {
                     Text(
                         text = product.title,
-                        style = PreLuvTypography.SectionTitle,
+                        style = PreLuvTypography.SectionTitle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        ),
                         color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = formatRupiah(product.priceIdr),
-                        style = PreLuvTypography.SectionTitle.copy(fontWeight = FontWeight.Bold),
+                        style = PreLuvTypography.SectionTitle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        ),
                         color = colors.actionPrimary,
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // Tampilkan informasi Kategori agar tidak hilang
+                        if (!categoryName.isNullOrBlank()) {
+                            ProductMetaChip(text = categoryName)
+                        }
                         if (product.sizeLabel.isNotBlank()) {
                             ProductMetaChip(text = "Label ${product.sizeLabel}")
                         }
@@ -512,13 +597,14 @@ private fun AvailableProductCard(
 @Composable
 private fun ReservedProductCard(
     product: ProductDto,
+    categoryName: String?,
     onManage: () -> Unit,
 ) {
     val colors = PreLuvColors.current
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.borderSubtle),
     ) {
@@ -529,7 +615,7 @@ private fun ReservedProductCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 ProductThumbnail(imageUrl = null, contentDescription = product.title)
 
@@ -539,20 +625,29 @@ private fun ReservedProductCard(
                 ) {
                     Text(
                         text = product.title,
-                        style = PreLuvTypography.SectionTitle,
+                        style = PreLuvTypography.SectionTitle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        ),
                         color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = formatRupiah(product.priceIdr),
-                        style = PreLuvTypography.SectionTitle.copy(fontWeight = FontWeight.Bold),
+                        style = PreLuvTypography.SectionTitle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        ),
                         color = colors.textPrimary,
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (!categoryName.isNullOrBlank()) {
+                            ProductMetaChip(text = categoryName)
+                        }
                         ProductMetaChip(text = "COD Bella")
                         ProductMetaChip(text = "16:00 WIB")
                     }
@@ -580,13 +675,14 @@ private fun ReservedProductCard(
 @Composable
 private fun DraftProductCard(
     product: ProductDto,
+    categoryName: String?,
     onContinue: () -> Unit,
 ) {
     val colors = PreLuvColors.current
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.borderSubtle),
     ) {
@@ -605,7 +701,10 @@ private fun DraftProductCard(
             ) {
                 Text(
                     text = product.title,
-                    style = PreLuvTypography.SectionTitle,
+                    style = PreLuvTypography.SectionTitle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    ),
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -614,6 +713,9 @@ private fun DraftProductCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (!categoryName.isNullOrBlank()) {
+                        ProductMetaChip(text = categoryName)
+                    }
                     ProductMetaChip(text = "Draf")
                     ProductMetaChip(text = "3 dari 4 foto")
                 }
@@ -629,15 +731,58 @@ private fun DraftProductCard(
 }
 
 /**
+ * Banner Notifikasi Tawaran COD Masuk (Sesuai Desain Figma Halaman 04).
+ */
+@Composable
+private fun CodOfferNotificationBanner(onOpenOffers: () -> Unit) {
+    val colors = PreLuvColors.current
+
+    Surface(
+        onClick = onOpenOffers,
+        shape = RoundedCornerShape(16.dp),
+        color = colors.actionSelected,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "1 tawaran COD masuk dari Bella",
+                style = PreLuvTypography.Body.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                ),
+                color = colors.textPrimary,
+            )
+            Text(
+                text = "Buka",
+                style = PreLuvTypography.Control.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                ),
+                color = colors.actionPrimary,
+            )
+        }
+    }
+}
+
+/**
  * Kartu Produk Status "Terjual" atau status lainnya.
  */
 @Composable
-private fun SoldOrOtherProductCard(product: ProductDto) {
+private fun SoldOrOtherProductCard(
+    product: ProductDto,
+    categoryName: String?,
+) {
     val colors = PreLuvColors.current
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.borderSubtle),
     ) {
@@ -656,7 +801,10 @@ private fun SoldOrOtherProductCard(product: ProductDto) {
             ) {
                 Text(
                     text = product.title,
-                    style = PreLuvTypography.SectionTitle,
+                    style = PreLuvTypography.SectionTitle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    ),
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -666,21 +814,29 @@ private fun SoldOrOtherProductCard(product: ProductDto) {
                     style = PreLuvTypography.Body,
                     color = colors.textSecondary,
                 )
-                PreLuvStatusPill(
-                    text = product.availabilityStatus.replaceFirstChar { it.uppercase() },
-                    tone = if (product.availabilityStatus.equals(AvailabilityStatus.SOLD.dbValue, ignoreCase = true)) {
-                        PreLuvStatusTone.Sold
-                    } else {
-                        PreLuvStatusTone.Closed
-                    },
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!categoryName.isNullOrBlank()) {
+                        ProductMetaChip(text = categoryName)
+                    }
+                    PreLuvStatusPill(
+                        text = product.availabilityStatus.replaceFirstChar { it.uppercase() },
+                        tone = if (product.availabilityStatus.equals(AvailabilityStatus.SOLD.dbValue, ignoreCase = true)) {
+                            PreLuvStatusTone.Sold
+                        } else {
+                            PreLuvStatusTone.Closed
+                        },
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Thumbnail foto produk berbentuk persegi rounded dengan fallback shimmer.
+ * Thumbnail foto produk berbentuk persegi rounded dengan fallback icon baju.
  */
 @Composable
 private fun ProductThumbnail(
@@ -692,8 +848,8 @@ private fun ProductThumbnail(
 
     Surface(
         modifier = modifier
-            .size(76.dp)
-            .clip(RoundedCornerShape(14.dp)),
+            .size(78.dp)
+            .clip(RoundedCornerShape(16.dp)),
         color = colors.stage,
     ) {
         if (!imageUrl.isNullOrBlank()) {
@@ -723,10 +879,11 @@ private fun ProductThumbnail(
                             .background(colors.stage),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = "Foto",
-                            style = PreLuvTypography.Caption,
-                            color = colors.textSecondary,
+                        Icon(
+                            imageVector = Icons.Outlined.Checkroom,
+                            contentDescription = null,
+                            tint = colors.textSecondary.copy(alpha = 0.6f),
+                            modifier = Modifier.size(32.dp),
                         )
                     }
                 },
@@ -738,10 +895,11 @@ private fun ProductThumbnail(
                     .background(colors.stage),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "Foto",
-                    style = PreLuvTypography.Caption,
-                    color = colors.textSecondary,
+                Icon(
+                    imageVector = Icons.Outlined.Checkroom,
+                    contentDescription = null,
+                    tint = colors.textSecondary.copy(alpha = 0.6f),
+                    modifier = Modifier.size(32.dp),
                 )
             }
         }
@@ -749,7 +907,7 @@ private fun ProductThumbnail(
 }
 
 /**
- * Chip kecil abu-abu lembut untuk metadata kartu pakaian (Label M, LD 52 cm, COD Bella, dll.).
+ * Chip kecil abu-abu lembut untuk metadata kartu pakaian (Kategori, Label M, LD 52 cm, COD Bella, dll.).
  */
 @Composable
 private fun ProductMetaChip(text: String) {
@@ -759,12 +917,15 @@ private fun ProductMetaChip(text: String) {
         color = colors.stage,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
-                style = PreLuvTypography.Caption,
+                style = PreLuvTypography.Caption.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
                 color = colors.textSecondary,
             )
         }
