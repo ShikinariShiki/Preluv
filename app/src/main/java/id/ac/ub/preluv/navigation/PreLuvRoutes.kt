@@ -4,7 +4,19 @@ package id.ac.ub.preluv.navigation
  * Typed route constants shared across Auth, Buyer (Modul 2), Seller (Modul 1), and Admin (Modul 3).
  */
 object PreLuvRoutes {
-    // Phase A / Auth & Onboarding (Page 03 Row 1)
+    // Modul 1 Seller
+    const val SELLER_HOME = "seller/home"
+    const val SELLER_CREATE = "seller/create"
+    const val SELLER_CREATE_SIZE = "seller/create/size"
+    const val SELLER_CREATE_PHOTO = "seller/create/photo"
+    const val SELLER_CREATE_PREVIEW = "seller/create/preview"
+    const val SELLER_ORDERS = "seller/orders"
+    const val SELLER_OFFERS = "seller/offers"
+
+    const val SELLER_EDIT = "seller/edit/{listingId}"
+    fun sellerEdit(listingId: String): String = "seller/edit/$listingId"
+
+    // Phase A / Auth & Onboarding
     const val ONBOARDING = "auth/onboarding"
     const val AUTH_WELCOME = "auth/welcome"
     const val AUTH_LOGIN = "auth/login"
@@ -20,12 +32,6 @@ object PreLuvRoutes {
     const val BUYER_CHAT_LIST = "buyer/chats"
     fun buyerDetail(listingId: String): String = "buyer/detail/$listingId"
     fun buyerChat(conversationId: String): String = "buyer/chat/$conversationId"
-
-    // Modul 1 Seller
-    const val SELLER_HOME = "seller/home"
-    const val SELLER_CREATE = "seller/create"
-    const val SELLER_EDIT = "seller/edit/{listingId}"
-    fun sellerEdit(listingId: String): String = "seller/edit/$listingId"
 
     // Account & Modul 3 Admin
     const val ACCOUNT_HOME = "account/home"

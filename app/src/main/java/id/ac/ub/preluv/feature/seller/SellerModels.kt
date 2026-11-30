@@ -13,7 +13,8 @@ enum class SellerTabFilter(val label: String, val availabilityStatus: Availabili
     TERSEDIA("Tersedia", AvailabilityStatus.AVAILABLE),
     DIPESAN("Dipesan", AvailabilityStatus.RESERVED),
     DRAF("Draf", AvailabilityStatus.DRAFT),
-    TERJUAL("Terjual", AvailabilityStatus.SOLD);
+    TERJUAL("Terjual", AvailabilityStatus.SOLD),
+    ARSIP("Arsip", AvailabilityStatus.ARCHIVED);
 
     companion object {
         fun fromAvailability(status: String?): SellerTabFilter {

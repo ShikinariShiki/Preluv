@@ -25,7 +25,6 @@ import androidx.navigation.compose.rememberNavController
 import id.ac.ub.preluv.core.session.AuthSessionProvider
 import id.ac.ub.preluv.core.session.PendingAuthAction
 import id.ac.ub.preluv.feature.buyer.BuyerStubEntry
-import id.ac.ub.preluv.feature.seller.SellerStubEntry
 import id.ac.ub.preluv.ui.components.LiquidGlassFloatingNav
 import id.ac.ub.preluv.ui.components.PreLuvBrandLockup
 import id.ac.ub.preluv.ui.components.PreLuvButton
@@ -36,7 +35,18 @@ import id.ac.ub.preluv.ui.components.PreLuvStatusTone
 import id.ac.ub.preluv.ui.theme.PreLuvColors
 import id.ac.ub.preluv.ui.theme.PreLuvSpacing
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
-
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import id.ac.ub.preluv.feature.seller.SellerRepository
+import id.ac.ub.preluv.feature.seller.SellerScreen
+import id.ac.ub.preluv.feature.seller.SellerViewModel
+import id.ac.ub.preluv.feature.seller.SellerProductFormScreen
+import id.ac.ub.preluv.feature.seller.SellerProductSizeScreen
+import id.ac.ub.preluv.feature.seller.SellerPhotoUploadScreen
+import id.ac.ub.preluv.feature.seller.SellerPreviewScreen
+import id.ac.ub.preluv.feature.seller.SellerOrdersScreen
+import id.ac.ub.preluv.feature.seller.SellerOffersScreen
 /**
  * Function signature used by Auth, Seller, Buyer, and Admin feature modules to register their routes.
  */
@@ -141,10 +151,25 @@ fun NavGraphBuilder.sellerGraph(
         customBuilder(navController, sessionProvider)
         return
     }
+
+    // Shared SellerViewModel instance for the Seller module (plain instance, not lifecycle aware)
+    val sellerViewModel = SellerViewModel(SellerRepository(sessionProvider))
+
     composable(PreLuvRoutes.SELLER_HOME) {
         val session by sessionProvider.sessionState.collectAsStateWithLifecycle()
-        SellerStubEntry(
+        SellerScreen(
+            viewModel = sellerViewModel,
             session = session,
+            onAddProduct = {
+                sellerViewModel.resetForm()
+                navController.navigate(PreLuvRoutes.SELLER_CREATE)
+            },
+            onEditProduct = { product ->
+                sellerViewModel.loadProductForEdit(product)
+                navController.navigate(PreLuvRoutes.SELLER_CREATE)
+            },
+            onManageOrder = { navController.navigate(PreLuvRoutes.SELLER_ORDERS) },
+            onOpenOffers = { navController.navigate(PreLuvRoutes.SELLER_OFFERS) },
             onNavigateTab = { tab ->
                 navController.navigateToBottomTab(
                     tab = tab,
@@ -153,9 +178,64 @@ fun NavGraphBuilder.sellerGraph(
                     onRequireAuth = { pending ->
                         sessionProvider.setPendingAction(pending)
                         navController.navigate(PreLuvRoutes.AUTH_WELCOME)
-                    },
+                    }
                 )
+            }
+        )
+    }
+
+    // Form Langkah 1 – Jual Pakaian
+    composable(PreLuvRoutes.SELLER_CREATE) {
+        SellerProductFormScreen(
+            onNext = { navController.navigate(PreLuvRoutes.SELLER_CREATE_SIZE) },
+            onBack = { navController.popBackStack() },
+            viewModel = sellerViewModel,
+        )
+    }
+
+    // Form Langkah 2 – Ukuran cm
+    composable(PreLuvRoutes.SELLER_CREATE_SIZE) {
+        SellerProductSizeScreen(
+            onNext = { navController.navigate(PreLuvRoutes.SELLER_CREATE_PHOTO) },
+            onBack = { navController.popBackStack() },
+            viewModel = sellerViewModel,
+        )
+    }
+
+    // Form Langkah 3 – Unggah Foto
+    composable(PreLuvRoutes.SELLER_CREATE_PHOTO) {
+        SellerPhotoUploadScreen(
+            onNext = { navController.navigate(PreLuvRoutes.SELLER_CREATE_PREVIEW) },
+            onBack = { navController.popBackStack() },
+            viewModel = sellerViewModel,
+        )
+    }
+
+    // Form Langkah 4 – Pratinjau & Aturan Konten
+    composable(PreLuvRoutes.SELLER_CREATE_PREVIEW) {
+        SellerPreviewScreen(
+            onNext = {
+                navController.popBackStack(PreLuvRoutes.SELLER_HOME, inclusive = false)
             },
+            onBack = { navController.popBackStack() },
+            viewModel = sellerViewModel,
+        )
+    }
+
+    // Kelola Pesanan
+    composable(PreLuvRoutes.SELLER_ORDERS) {
+        SellerOrdersScreen(
+            onBack = { navController.popBackStack() },
+            onViewOffers = { navController.navigate(PreLuvRoutes.SELLER_OFFERS) },
+            viewModel = sellerViewModel,
+        )
+    }
+
+    // Tawaran Masuk
+    composable(PreLuvRoutes.SELLER_OFFERS) {
+        SellerOffersScreen(
+            onBack = { navController.popBackStack() },
+            viewModel = sellerViewModel,
         )
     }
 }

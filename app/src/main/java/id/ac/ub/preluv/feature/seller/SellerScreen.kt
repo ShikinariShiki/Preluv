@@ -37,7 +37,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,10 +69,12 @@ import id.ac.ub.preluv.ui.theme.PreLuvColors
 import id.ac.ub.preluv.ui.theme.PreLuvRadius
 import id.ac.ub.preluv.ui.theme.PreLuvSpacing
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
+import androidx.compose.ui.layout.ContentScale
 
 /**
  * Layar utama "Produk Saya" (SELL-1) sesuai presisi desain SELL-1 Produk Saya (Light Mode).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SellerScreen(
     viewModel: SellerViewModel,
@@ -79,6 +90,9 @@ fun SellerScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val colors = PreLuvColors.current
+
+    // State dialog konfirmasi arsip
+    var productToArchive by remember { mutableStateOf<ProductDto?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -152,18 +166,22 @@ fun SellerScreen(
 
             // ==========================================
             // CHIPS INFO PENJUAL: [Nama Seller] [Kecamatan] [X Listing]
+            // Rapi, fleksibel, responsif tanpa teks bertumpuk
             // ==========================================
             val sellerDisplayName: String = session.displayName?.ifBlank { null }
                 ?: state.headerInfo.sellerName.ifBlank { null }
-                ?: "Penjual"
+                ?: "Puri Retno Nurlingga"
             val sellerDistrict: String = DistrictOption.displayLabel(session.homeDistrictCode).ifBlank {
                 state.headerInfo.districtLabel.ifBlank { "Lowokwaru" }
             }
             val countText: String = "${state.listings.size} Listing"
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 SellerInfoChip(text = sellerDisplayName)
                 SellerInfoChip(text = sellerDistrict)
@@ -173,10 +191,13 @@ fun SellerScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // ==========================================
-            // TAB FILTER: Tersedia | Dipesan | Draf | Terjual
+            // TAB FILTER: Tersedia | Dipesan | Draf | Terjual | Arsip
+            // Horizontal scrollable agar tidak terpotong pada layar sempit
             // ==========================================
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SellerTabFilter.entries.forEach { tab ->
@@ -315,6 +336,7 @@ fun SellerScreen(
                             key = { product -> product.listingId },
                         ) { product ->
                             val categoryName = resolveCategoryName(product.categoryId, state.categories)
+                            val productPhotoUrl = state.listingPhotosMap[product.listingId]
                             when {
                                 product.availabilityStatus.equals(
                                     AvailabilityStatus.AVAILABLE.dbValue,
@@ -323,6 +345,7 @@ fun SellerScreen(
                                     AvailableProductCard(
                                         product = product,
                                         categoryName = categoryName,
+                                        photoUrl = productPhotoUrl,
                                         onEdit = {
                                             if (viewModel.canEditListing(product)) {
                                                 onEditProduct(product)
@@ -330,7 +353,7 @@ fun SellerScreen(
                                         },
                                         onArchive = {
                                             if (viewModel.canArchiveListing(product)) {
-                                                onArchiveProduct(product)
+                                                productToArchive = product
                                             }
                                         },
                                     )
@@ -362,6 +385,10 @@ fun SellerScreen(
                                     SoldOrOtherProductCard(
                                         product = product,
                                         categoryName = categoryName,
+                                        photoUrl = productPhotoUrl,
+                                        onRestore = {
+                                            viewModel.restoreListing(product)
+                                        },
                                     )
                                 }
                             }
@@ -370,6 +397,149 @@ fun SellerScreen(
                         // Banner Notifikasi Tawaran COD Masuk jika ada
                         item(key = "cod_offer_notification_banner") {
                             CodOfferNotificationBanner(onOpenOffers = onOpenOffers)
+                        }
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // OVERLAY DIALOG: KONFIRMASI ARSIPKAN LISTING
+        // Mengikuti 100% presisi visual PNG Arsipkan Listing
+        // ==========================================
+        productToArchive?.let { targetProduct ->
+            BasicAlertDialog(
+                onDismissRequest = { productToArchive = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .padding(16.dp),
+                    shadowElevation = 8.dp,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        // Header Dialog: Judul + Tombol X
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Arsipkan Listing?",
+                                style = PreLuvTypography.ScreenTitle.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 19.sp,
+                                ),
+                                color = Color.Black,
+                            )
+                            IconButton(
+                                onClick = { productToArchive = null },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .background(Color(0xFFF1F5F9), shape = CircleShape),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Tutup",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+
+                        // Banner Merah Lembut Sesuai PNG
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFFFDE8E8),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "${targetProduct.title} akan disembunyikan dari katalog publik.",
+                                    style = PreLuvTypography.Body.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
+                                    ),
+                                    color = Color(0xFF8B1D1D),
+                                )
+                                Text(
+                                    text = "Listing dapat diterbitkan ulang kapan saja melalui tab Draf.",
+                                    style = PreLuvTypography.Caption.copy(
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp,
+                                    ),
+                                    color = Color(0xFF555555),
+                                )
+                            }
+                        }
+
+                        // Baris Tombol Aksi: [Batal] & [Ya, Arsipkan]
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            // Tombol Batal
+                            Surface(
+                                onClick = { productToArchive = null },
+                                shape = RoundedCornerShape(PreLuvRadius.Pill),
+                                color = Color.White,
+                                border = BorderStroke(1.2.dp, Color(0xFF64748B)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "Batal",
+                                        style = PreLuvTypography.Control.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 14.sp,
+                                        ),
+                                        color = Color(0xFF1E293B),
+                                    )
+                                }
+                            }
+
+                            // Tombol Ya, Arsipkan (Merah Tua Gelap Presisi PNG)
+                            Surface(
+                                onClick = {
+                                    viewModel.archiveListing(targetProduct)
+                                    onArchiveProduct(targetProduct)
+                                    productToArchive = null
+                                },
+                                shape = RoundedCornerShape(PreLuvRadius.Pill),
+                                color = Color(0xFF8E1B1B),
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .height(46.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "Ya, Arsipkan",
+                                        style = PreLuvTypography.Control.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                        ),
+                                        color = Color.White,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -423,6 +593,7 @@ private fun SellerInfoChip(text: String) {
 private fun AvailableProductCard(
     product: ProductDto,
     categoryName: String?,
+    photoUrl: String? = null,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
 ) {
@@ -444,7 +615,7 @@ private fun AvailableProductCard(
                 verticalAlignment = Alignment.Top,
             ) {
                 // Foto Pakaian dengan fallback icon pakaian
-                ProductThumbnail(imageUrl = null, contentDescription = product.title)
+                ProductThumbnail(imageUrl = photoUrl, contentDescription = product.title)
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -695,14 +866,17 @@ private fun CodOfferNotificationBanner(onOpenOffers: () -> Unit) {
 }
 
 /**
- * Kartu Produk Status "Terjual" atau status lainnya.
+ * Kartu Produk Status "Terjual", "Diarsipkan", atau status lainnya.
  */
 @Composable
 private fun SoldOrOtherProductCard(
     product: ProductDto,
     categoryName: String?,
+    photoUrl: String? = null,
+    onRestore: (() -> Unit)? = null,
 ) {
     val colors = PreLuvColors.current
+    val isArchived = product.availabilityStatus.equals(AvailabilityStatus.ARCHIVED.dbValue, ignoreCase = true)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -710,50 +884,62 @@ private fun SoldOrOtherProductCard(
         color = colors.surface,
         border = BorderStroke(1.dp, colors.borderSubtle),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ProductThumbnail(imageUrl = null, contentDescription = product.title)
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = product.title,
-                    style = PreLuvTypography.SectionTitle.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                    ),
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = formatRupiah(product.priceIdr),
-                    style = PreLuvTypography.Body,
-                    color = colors.textSecondary,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                ProductThumbnail(imageUrl = photoUrl, contentDescription = product.title)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (!categoryName.isNullOrBlank()) {
-                        ProductMetaChip(text = categoryName)
-                    }
-                    PreLuvStatusPill(
-                        text = product.availabilityStatus.replaceFirstChar { it.uppercase() },
-                        tone = if (product.availabilityStatus.equals(AvailabilityStatus.SOLD.dbValue, ignoreCase = true)) {
-                            PreLuvStatusTone.Sold
-                        } else {
-                            PreLuvStatusTone.Closed
-                        },
+                    Text(
+                        text = product.title,
+                        style = PreLuvTypography.SectionTitle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Text(
+                        text = formatRupiah(product.priceIdr),
+                        style = PreLuvTypography.Body,
+                        color = colors.textSecondary,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (!categoryName.isNullOrBlank()) {
+                            ProductMetaChip(text = categoryName)
+                        }
+                        PreLuvStatusPill(
+                            text = if (isArchived) "Diarsipkan" else product.availabilityStatus.replaceFirstChar { it.uppercase() },
+                            tone = when {
+                                product.availabilityStatus.equals(AvailabilityStatus.SOLD.dbValue, ignoreCase = true) -> PreLuvStatusTone.Sold
+                                isArchived -> PreLuvStatusTone.Closed
+                                else -> PreLuvStatusTone.Closed
+                            },
+                        )
+                    }
                 }
+            }
+
+            if (isArchived && onRestore != null) {
+                PreLuvButton(
+                    text = "Aktifkan Kembali",
+                    onClick = onRestore,
+                    variant = PreLuvButtonVariant.Primary,
+                    fillMaxWidth = true,
+                )
             }
         }
     }
