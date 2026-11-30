@@ -46,6 +46,7 @@ import coil.compose.SubcomposeAsyncImage
 import id.ac.ub.preluv.core.common.formatRupiah
 import id.ac.ub.preluv.core.model.AvailabilityStatus
 import id.ac.ub.preluv.core.model.CategoryDto
+import id.ac.ub.preluv.core.model.DistrictOption
 import id.ac.ub.preluv.core.model.ModerationStatus
 import id.ac.ub.preluv.core.model.ProductDto
 import id.ac.ub.preluv.core.session.AuthSessionState
@@ -150,19 +151,22 @@ fun SellerScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // ==========================================
-            // CHIPS INFO PENJUAL: [Rizqi] [Lowokwaru] [3 Listing]
+            // CHIPS INFO PENJUAL: [Nama Seller] [Kecamatan] [X Listing]
             // ==========================================
+            val sellerDisplayName: String = session.displayName?.ifBlank { null }
+                ?: state.headerInfo.sellerName.ifBlank { null }
+                ?: "Penjual"
+            val sellerDistrict: String = DistrictOption.displayLabel(session.homeDistrictCode).ifBlank {
+                state.headerInfo.districtLabel.ifBlank { "Lowokwaru" }
+            }
+            val countText: String = "${state.listings.size} Listing"
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SellerInfoChip(text = state.headerInfo.sellerName)
-                SellerInfoChip(text = state.headerInfo.districtLabel)
-                val countText = if (state.listings.isNotEmpty()) {
-                    "${state.listings.size} Listing"
-                } else {
-                    "${state.headerInfo.listingCount.coerceAtLeast(3)} Listing"
-                }
+                SellerInfoChip(text = sellerDisplayName)
+                SellerInfoChip(text = sellerDistrict)
                 SellerInfoChip(text = countText)
             }
 
@@ -260,117 +264,44 @@ fun SellerScreen(
                     }
                 }
 
-                // Jika data riil dari Supabase ada, tampilkan produk riil sesuai tab aktif
-                state.listings.isNotEmpty() -> {
-                    if (state.filteredListings.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center,
+                state.filteredListings.isEmpty() -> {
+                    // Empty state bersih sesuai referensi desain PreLuv jika seller belum memiliki produk
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                            modifier = Modifier.padding(PreLuvSpacing.Lg),
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
-                                modifier = Modifier.padding(PreLuvSpacing.Lg),
-                            ) {
-                                PreLuvStatusPill(
-                                    text = "Tab ${state.selectedTab.label} Kosong",
-                                    tone = PreLuvStatusTone.Closed,
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Belum ada produk di sini",
-                                    style = PreLuvTypography.SectionTitle,
-                                    color = colors.textPrimary,
-                                )
-                                Text(
-                                    text = "Yuk, mulai jual pakaian preloved kampusmu!",
-                                    style = PreLuvTypography.Body,
-                                    color = colors.textSecondary,
-                                )
-                                Spacer(modifier = Modifier.height(PreLuvSpacing.Md))
-                                PreLuvButton(
-                                    text = "＋ Jual Pakaian Sekarang",
-                                    onClick = onAddProduct,
-                                    variant = PreLuvButtonVariant.Primary,
-                                )
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentPadding = PaddingValues(bottom = 100.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            items(
-                                items = state.filteredListings,
-                                key = { product -> product.listingId },
-                            ) { product ->
-                                val categoryName = resolveCategoryName(product.categoryId, state.categories)
-                                when {
-                                    product.availabilityStatus.equals(
-                                        AvailabilityStatus.AVAILABLE.dbValue,
-                                        ignoreCase = true
-                                    ) -> {
-                                        AvailableProductCard(
-                                            product = product,
-                                            categoryName = categoryName,
-                                            onEdit = {
-                                                if (viewModel.canEditListing(product)) {
-                                                    onEditProduct(product)
-                                                }
-                                            },
-                                            onArchive = {
-                                                if (viewModel.canArchiveListing(product)) {
-                                                    onArchiveProduct(product)
-                                                }
-                                            },
-                                        )
-                                    }
-
-                                    product.availabilityStatus.equals(
-                                        AvailabilityStatus.RESERVED.dbValue,
-                                        ignoreCase = true
-                                    ) -> {
-                                        ReservedProductCard(
-                                            product = product,
-                                            categoryName = categoryName,
-                                            onManage = { onManageOrder(product) },
-                                        )
-                                    }
-
-                                    product.availabilityStatus.equals(
-                                        AvailabilityStatus.DRAFT.dbValue,
-                                        ignoreCase = true
-                                    ) -> {
-                                        DraftProductCard(
-                                            product = product,
-                                            categoryName = categoryName,
-                                            onContinue = { onContinueDraft(product) },
-                                        )
-                                    }
-
-                                    else -> {
-                                        SoldOrOtherProductCard(
-                                            product = product,
-                                            categoryName = categoryName,
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Banner Notifikasi Tawaran COD Masuk
-                            item(key = "cod_offer_notification_banner") {
-                                CodOfferNotificationBanner(onOpenOffers = onOpenOffers)
-                            }
+                            PreLuvStatusPill(
+                                text = if (state.listings.isEmpty()) "Belum Ada Pakaian" else "Tab ${state.selectedTab.label} Kosong",
+                                tone = PreLuvStatusTone.Closed,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (state.listings.isEmpty()) "Belum ada produk yang dijual" else "Belum ada produk di tab ${state.selectedTab.label}",
+                                style = PreLuvTypography.SectionTitle,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = "Yuk, mulai jual pakaian preloved kampusmu!",
+                                style = PreLuvTypography.Body,
+                                color = colors.textSecondary,
+                            )
+                            Spacer(modifier = Modifier.height(PreLuvSpacing.Md))
+                            PreLuvButton(
+                                text = "＋ Jual Pakaian Sekarang",
+                                onClick = onAddProduct,
+                                variant = PreLuvButtonVariant.Primary,
+                            )
                         }
                     }
                 }
 
-                // Default tampilan saat awal (Menampilkan komposisi lengkap sesuai desain PNG)
                 else -> {
                     LazyColumn(
                         modifier = Modifier
@@ -379,73 +310,66 @@ fun SellerScreen(
                         contentPadding = PaddingValues(bottom = 100.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        // 1. Kartu Pakaian Tersedia (Kemeja Flanel Kotak Biru)
-                        item(key = "demo_item_available") {
-                            AvailableProductCard(
-                                product = ProductDto(
-                                    listingId = "demo_available_flanel",
-                                    sellerId = session.userId.orEmpty(),
-                                    categoryId = "cat_kemeja",
-                                    title = "Kemeja Flanel Kotak Biru",
-                                    priceIdr = 45000,
-                                    districtCode = "lowokwaru",
-                                    sizeLabel = "M",
-                                    sizeFilterCode = "m",
-                                    conditionCode = "good",
-                                    availabilityStatus = AvailabilityStatus.AVAILABLE.dbValue,
-                                    moderationStatus = ModerationStatus.APPROVED.dbValue,
-                                ),
-                                categoryName = "Kemeja",
-                                onEdit = {},
-                                onArchive = {},
-                            )
+                        items(
+                            items = state.filteredListings,
+                            key = { product -> product.listingId },
+                        ) { product ->
+                            val categoryName = resolveCategoryName(product.categoryId, state.categories)
+                            when {
+                                product.availabilityStatus.equals(
+                                    AvailabilityStatus.AVAILABLE.dbValue,
+                                    ignoreCase = true
+                                ) -> {
+                                    AvailableProductCard(
+                                        product = product,
+                                        categoryName = categoryName,
+                                        onEdit = {
+                                            if (viewModel.canEditListing(product)) {
+                                                onEditProduct(product)
+                                            }
+                                        },
+                                        onArchive = {
+                                            if (viewModel.canArchiveListing(product)) {
+                                                onArchiveProduct(product)
+                                            }
+                                        },
+                                    )
+                                }
+
+                                product.availabilityStatus.equals(
+                                    AvailabilityStatus.RESERVED.dbValue,
+                                    ignoreCase = true
+                                ) -> {
+                                    ReservedProductCard(
+                                        product = product,
+                                        categoryName = categoryName,
+                                        onManage = { onManageOrder(product) },
+                                    )
+                                }
+
+                                product.availabilityStatus.equals(
+                                    AvailabilityStatus.DRAFT.dbValue,
+                                    ignoreCase = true
+                                ) -> {
+                                    DraftProductCard(
+                                        product = product,
+                                        categoryName = categoryName,
+                                        onContinue = { onContinueDraft(product) },
+                                    )
+                                }
+
+                                else -> {
+                                    SoldOrOtherProductCard(
+                                        product = product,
+                                        categoryName = categoryName,
+                                    )
+                                }
+                            }
                         }
 
-                        // 2. Kartu Pakaian Dipesan (Jaket Corduroy Cokelat)
-                        item(key = "demo_item_reserved") {
-                            ReservedProductCard(
-                                product = ProductDto(
-                                    listingId = "demo_reserved_corduroy",
-                                    sellerId = session.userId.orEmpty(),
-                                    categoryId = "cat_jaket",
-                                    title = "Jaket Corduroy Cokelat",
-                                    priceIdr = 95000,
-                                    districtCode = "lowokwaru",
-                                    sizeLabel = "L",
-                                    sizeFilterCode = "l",
-                                    conditionCode = "good",
-                                    availabilityStatus = AvailabilityStatus.RESERVED.dbValue,
-                                    moderationStatus = ModerationStatus.APPROVED.dbValue,
-                                ),
-                                categoryName = "Jaket & Luaran",
-                                onManage = {},
-                            )
-                        }
-
-                        // 3. Banner Notifikasi Tawaran COD Masuk
-                        item(key = "demo_cod_notification_banner") {
+                        // Banner Notifikasi Tawaran COD Masuk jika ada
+                        item(key = "cod_offer_notification_banner") {
                             CodOfferNotificationBanner(onOpenOffers = onOpenOffers)
-                        }
-
-                        // 4. Kartu Pakaian Draf (Kardigan Rajut Krem)
-                        item(key = "demo_item_draft") {
-                            DraftProductCard(
-                                product = ProductDto(
-                                    listingId = "demo_draft_cardigan",
-                                    sellerId = session.userId.orEmpty(),
-                                    categoryId = "cat_rajut",
-                                    title = "Kardigan Rajut Krem",
-                                    priceIdr = 0,
-                                    districtCode = "lowokwaru",
-                                    sizeLabel = "Free",
-                                    sizeFilterCode = "free",
-                                    conditionCode = "like_new",
-                                    availabilityStatus = AvailabilityStatus.DRAFT.dbValue,
-                                    moderationStatus = ModerationStatus.PENDING.dbValue,
-                                ),
-                                categoryName = "Rajut",
-                                onContinue = {},
-                            )
                         }
                     }
                 }
