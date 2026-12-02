@@ -291,6 +291,55 @@ class BuyerModuleTest {
         assertNotNull(buyerViewModel.uiState.value.lastReportTicketCode)
     }
 
+    @Test
+    fun defaultDistrictFilterStaysAllAreasAndSignOutResetsUserState() = runTest(testDispatcher) {
+        val sessionProvider = FakeBuyerAuthSessionProvider(bellaSession(district = DistrictOption.LOWOKWARU.code))
+        val dataSource = SpyBuyerDataSource()
+        val repository = DefaultBuyerRepository(sessionProvider, dataSource)
+        val viewModel = BuyerViewModel(repository, sessionProvider)
+        advanceUntilIdle()
+
+        // Default district filter must stay null (All Areas) so items in Klojen/Blimbing/Sukun/Kedungkandang appear
+        assertNull(viewModel.uiState.value.filterState.districtCode)
+        val districts = viewModel.uiState.value.filteredCatalogItems.map { it.product.districtCode }.toSet()
+        assertTrue(DistrictOption.LOWOKWARU.code in districts)
+        assertTrue(DistrictOption.KLOJEN.code in districts)
+        assertTrue(DistrictOption.BLIMBING.code in districts)
+
+        // Apply filter then sign out -> filters and user-scoped lists clear cleanly
+        viewModel.updateSearchQuery("Flanel")
+        viewModel.openFilterSheet()
+        viewModel.updateFilterDraft(districtCode = DistrictOption.LOWOKWARU.code)
+        viewModel.applyFilterSheet()
+        assertEquals("Flanel", viewModel.uiState.value.filterState.query)
+
+        sessionProvider.signOut()
+        advanceUntilIdle()
+
+        assertEquals("", viewModel.uiState.value.filterState.query)
+        assertNull(viewModel.uiState.value.filterState.districtCode)
+        assertNull(viewModel.uiState.value.currentUserId)
+    }
+
+    @Test
+    fun liveModeShowsSellerOwnPendingListingAndRealisticMalangDemoFallback() = runTest(testDispatcher) {
+        val sessionProvider = FakeBuyerAuthSessionProvider(bellaSession(district = DistrictOption.BLIMBING.code))
+        val liveSource = LiveSparseBuyerDataSource(sellerId = "user-bella")
+        val repository = DefaultBuyerRepository(sessionProvider, liveSource)
+
+        val snapshot = repository.loadBuyerSnapshot().getOrThrow()
+
+        // Seller's own pending available listing appears first, followed by Malang demo catalog fallback
+        assertTrue(snapshot.catalogItems.size >= 5)
+        assertEquals("uuid-seller-pending-01", snapshot.catalogItems.first().listingId)
+        assertTrue(snapshot.catalogItems.any { it.listingId == "list-flanel-01" })
+
+        // Demo item detail resolves cleanly without hitting live UUID query
+        val demoDetail = repository.loadItemDetail("list-flanel-01").getOrThrow()
+        assertEquals("Kemeja Flanel Kotak Biru", demoDetail.product.title)
+        assertTrue(demoDetail.measurements.isNotEmpty())
+    }
+
     private fun bellaSession(district: String?): AuthSessionState = AuthSessionState(
         isAuthenticated = true,
         isGuest = false,
@@ -334,7 +383,98 @@ private class FakeBuyerAuthSessionProvider(
         return current
     }
 
-    override suspend fun signOut(): Result<Unit> = Result.success(Unit)
+    override suspend fun signOut(): Result<Unit> {
+        _sessionState.value = AuthSessionState(
+            isAuthenticated = false,
+            isGuest = true,
+            userId = null,
+            homeDistrictCode = null,
+        )
+        return Result.success(Unit)
+    }
+}
+
+private class LiveSparseBuyerDataSource(
+    private val sellerId: String,
+) : BuyerDataSource {
+    override val sourceMode: BuyerDataSourceMode = BuyerDataSourceMode.LIVE_SUPABASE
+
+    private val liveCategories = listOf(
+        CategoryDto("uuid-cat-atasan", "atasan", null, "Atasan", "Atasan kasual", true),
+        CategoryDto("uuid-cat-kemeja", "kemeja", null, "Kemeja", "Kemeja flanel", true),
+        CategoryDto("uuid-cat-luaran", "jaket_luaran", null, "Jaket & Luaran", "Jaket dan luaran", true),
+        CategoryDto("uuid-cat-bawahan", "bawahan", null, "Bawahan", "Celana dan rok", true),
+        CategoryDto("uuid-cat-rajut", "rajut", null, "Rajut", "Sweater rajut", true),
+    )
+
+    private val ownPendingProduct = ProductDto(
+        listingId = "uuid-seller-pending-01",
+        sellerId = sellerId,
+        categoryId = "uuid-cat-kemeja",
+        title = "Kemeja Oxford Putih",
+        description = "Baru saja diunggah penjual.",
+        priceIdr = 60000,
+        districtCode = DistrictOption.BLIMBING.code,
+        sizeLabel = "L",
+        sizeFilterCode = "l",
+        conditionCode = "Baik",
+        availabilityStatus = AvailabilityStatus.AVAILABLE.dbValue,
+        moderationStatus = "pending",
+    )
+
+    override suspend fun fetchActiveCategories(): List<CategoryDto> = liveCategories
+    override suspend fun fetchCatalogProducts(): List<ProductDto> = emptyList()
+    override suspend fun fetchSellerPendingAvailableProducts(userId: String): List<ProductDto> =
+        if (userId == sellerId) listOf(ownPendingProduct) else emptyList()
+    override suspend fun fetchProductsByIds(listingIds: List<String>): List<ProductDto> = emptyList()
+    override suspend fun fetchProductById(listingId: String): ProductDto? =
+        if (listingId == ownPendingProduct.listingId) ownPendingProduct else null
+    override suspend fun fetchListingPhotos(listingIds: List<String>): List<ListingPhotoDto> = emptyList()
+    override suspend fun fetchListingMeasurements(listingIds: List<String>): List<ListingMeasurementDto> = emptyList()
+    override suspend fun fetchPublicProfiles(): List<PublicProfileDto> = listOf(
+        PublicProfileDto(sellerId, "Bella", DistrictOption.BLIMBING.code),
+    )
+    override suspend fun fetchFavorites(userId: String): List<FavoriteDto> = emptyList()
+    override suspend fun insertFavorite(userId: String, listingId: String): FavoriteDto =
+        FavoriteDto("fav-live", userId, listingId)
+    override suspend fun deleteFavorite(favoriteId: String) = Unit
+    override suspend fun fetchConversations(userId: String): List<ConversationDto> = emptyList()
+    override suspend fun fetchConversationById(conversationId: String): ConversationDto? = null
+    override suspend fun fetchOrInsertConversation(listingId: String, buyerId: String, sellerId: String): ConversationDto =
+        ConversationDto("conv-live", listingId, buyerId, sellerId)
+    override suspend fun fetchMessages(conversationId: String): List<MessageDto> = emptyList()
+    override suspend fun insertMessageIdempotent(
+        conversationId: String,
+        senderId: String,
+        clientRequestId: String,
+        body: String,
+    ): MessageDto = MessageDto("msg-live", conversationId, senderId, clientRequestId, body)
+    override suspend fun fetchOffersForConversation(conversationId: String): List<OfferDto> = emptyList()
+    override suspend fun fetchOffersForConversations(conversationIds: List<String>): List<OfferDto> = emptyList()
+    override suspend fun insertOffer(
+        conversationId: String,
+        listingId: String,
+        proposedBy: String,
+        amountIdr: Int,
+        meetingAt: String,
+        meetingPlace: String,
+        supersedesOfferId: String?,
+    ): OfferDto = OfferDto("off-live", conversationId, listingId, proposedBy, amountIdr, meetingAt, meetingPlace)
+    override suspend fun updateOfferStatus(offerId: String, status: OfferStatus): OfferDto =
+        OfferDto(offerId, "conv-live", ownPendingProduct.listingId, sellerId, 50000, Instant.now().toString(), "UB", status.dbValue)
+    override suspend fun fetchCodAgreements(userId: String): List<CodAgreementDto> = emptyList()
+    override suspend fun fetchCodAgreementById(agreementId: String): CodAgreementDto? = null
+    override suspend fun updateCodAgreementStatus(agreementId: String, status: CodStatus): CodAgreementDto =
+        CodAgreementDto(agreementId, "off-live", ownPendingProduct.listingId, sellerId, "other", 50000, Instant.now().toString(), "UB", status.dbValue)
+    override suspend fun insertReport(
+        reporterId: String,
+        targetType: ReportTargetType,
+        targetId: String,
+        reasonCode: String,
+        notes: String,
+    ): ReportDto = ReportDto("rpt-live", reporterId, targetType.dbValue, targetId, reasonCode, notes)
+    override fun resolvePhotoUrl(objectPath: String): String? =
+        objectPath.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 }
 
 private class SpyBuyerDataSource : BuyerDataSource {

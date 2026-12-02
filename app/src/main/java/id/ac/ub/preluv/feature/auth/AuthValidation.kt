@@ -15,7 +15,7 @@ data class PasswordValidationResult(
 )
 
 /**
- * Pure Kotlin validators for AUTH-1 forms so validation logic runs identically on Android and JVM tests.
+ * Pure Kotlin validators for Auth forms so validation logic runs identically on Android and JVM tests.
  */
 object AuthValidation {
     private val EmailRegex = Regex(
@@ -34,6 +34,15 @@ object AuthValidation {
                 errorMessage = "Format email tidak valid",
             )
             else -> EmailValidationResult(isValid = true)
+        }
+    }
+
+    fun validateFirstName(rawFirstName: String): String? {
+        val trimmed = rawFirstName.trim()
+        return when {
+            trimmed.isEmpty() -> "Nama depan wajib diisi"
+            trimmed.length < 2 -> "Nama minimal 2 karakter"
+            else -> null
         }
     }
 

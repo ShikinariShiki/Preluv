@@ -134,6 +134,22 @@ sealed interface AdminOverlayState {
     ) : AdminOverlayState
 
     data object DeletionRequestConfirm : AdminOverlayState
+
+    data class ManageProfileSheet(
+        val displayName: String = "",
+        val districtCode: String = "lowokwaru",
+        val validationError: String? = null,
+    ) : AdminOverlayState
+
+    data object ThemePickerSheet : AdminOverlayState
+
+    data object NotificationsSheet : AdminOverlayState
+
+    data object AboutPreLuvSheet : AdminOverlayState
+
+    data object HelpCenterSheet : AdminOverlayState
+
+    data object SignOutConfirm : AdminOverlayState
 }
 
 data class AdminUiState(
@@ -142,7 +158,7 @@ data class AdminUiState(
     val isAuthenticated: Boolean = false,
     val isAdmin: Boolean = false,
     val currentUserId: String? = null,
-    val currentDisplayName: String = "Kak Kevin",
+    val currentDisplayName: String = "Pengguna PreLuv",
     val currentEmail: String = "",
     val currentDistrictCode: String? = null,
     val sourceMode: AdminDataSourceMode = AdminDataSourceMode.SAMPLE_OFFLINE,
@@ -157,6 +173,9 @@ data class AdminUiState(
     val activityLogs: List<AdminActivityLogItem> = emptyList(),
     val deletionImpact: DeletionImpactSnapshot = DeletionImpactSnapshot(),
     val existingDeletionRequest: DeletionRequestDto? = null,
+    val codNotifEnabled: Boolean = true,
+    val chatNotifEnabled: Boolean = true,
+    val offerNotifEnabled: Boolean = true,
     val overlay: AdminOverlayState = AdminOverlayState.None,
     val feedbackMessage: String? = null,
     val errorMessage: String? = null,

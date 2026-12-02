@@ -3,6 +3,7 @@ package id.ac.ub.preluv.feature.buyer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,10 +29,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.ac.ub.preluv.core.common.formatRupiah
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.CategoryDto
 import id.ac.ub.preluv.core.model.DistrictOption
+import id.ac.ub.preluv.core.session.PreLuvLanguage
 import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
 import id.ac.ub.preluv.ui.components.PreLuvOverlayDialog
@@ -84,6 +88,8 @@ fun BuyerOverlayHost(
     onConfirmCancelCod: () -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
+    val isEn = strings.language == PreLuvLanguage.EN
 
     when (overlay) {
         BuyerOverlayState.None -> Unit
@@ -91,19 +97,31 @@ fun BuyerOverlayHost(
         is BuyerOverlayState.TourGuide -> {
             val (title, headline, desc) = when (overlay.step) {
                 1 -> Triple(
-                    "Panduan 1/3",
-                    "Jelajah Ukuran Nyata",
-                    "Saring pakaian mahasiswa Malang berdasarkan kategori, harga rupiah, dan ukuran sentimeter.",
+                    if (isEn) "Guide 1/3" else "Panduan 1/3",
+                    if (isEn) "Check Measured Sizes" else "Cek Ukuran Nyata",
+                    if (isEn) {
+                        "Filter Malang student listings by category, price, and exact centimeter dimensions."
+                    } else {
+                        "Saring pakaian mahasiswa Malang berdasarkan kategori, harga, dan ukuran sentimeter."
+                    },
                 )
                 2 -> Triple(
-                    "Panduan 2/3",
-                    "Periksa Kondisi & Cacat",
-                    "Buka galeri 4 sudut dan catatan cacat dari penjual sebelum mengajukan tawaran.",
+                    if (isEn) "Guide 2/3" else "Panduan 2/3",
+                    if (isEn) "Review Photos & Condition" else "Periksa Foto & Kondisi",
+                    if (isEn) {
+                        "Inspect every angle and seller wear notes before placing an offer."
+                    } else {
+                        "Lihat foto pakaian dan catatan kondisi dari penjual sebelum menawar."
+                    },
                 )
                 else -> Triple(
-                    "Panduan 3/3",
-                    "Tawar & COD Kampus",
-                    "Negosiasi harga di Ruang Chat dan sepakati titik temu COD dengan aman.",
+                    if (isEn) "Guide 3/3" else "Panduan 3/3",
+                    if (isEn) "Negotiate & Campus COD" else "Tawar & COD Kampus",
+                    if (isEn) {
+                        "Chat directly and agree on a safe public campus meetup spot."
+                    } else {
+                        "Diskusikan harga di chat lalu sepakati titik temu COD yang aman di kampus."
+                    },
                 )
             }
 
@@ -111,9 +129,10 @@ fun BuyerOverlayHost(
                 title = title,
                 onDismissRequest = onDismiss,
             ) {
-                PreLuvStatusPill(
-                    text = "Langkah ${overlay.step} dari 3",
-                    tone = PreLuvStatusTone.Available,
+                Text(
+                    text = if (isEn) "Step ${overlay.step} of 3" else "Langkah ${overlay.step} dari 3",
+                    style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.actionPrimary,
                 )
                 Text(
                     text = headline,
@@ -130,13 +149,13 @@ fun BuyerOverlayHost(
                     horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
                 ) {
                     PreLuvButton(
-                        text = if (overlay.step < 3) "Lewati" else "Tutup",
+                        text = if (overlay.step < 3) (if (isEn) "Skip" else "Lewati") else strings.close,
                         onClick = onDismiss,
                         variant = PreLuvButtonVariant.Outline,
                         modifier = Modifier.weight(1f),
                     )
                     PreLuvButton(
-                        text = if (overlay.step < 3) "Lanjut" else "Mulai Jelajah",
+                        text = if (overlay.step < 3) strings.next else (if (isEn) "Start Exploring" else "Mulai Jelajah"),
                         onClick = {
                             if (overlay.step < 3) {
                                 onSetTourStep(overlay.step + 1)
@@ -153,7 +172,7 @@ fun BuyerOverlayHost(
 
         is BuyerOverlayState.FilterSheet -> {
             PreLuvOverlaySheet(
-                title = "Filter & Urutkan",
+                title = strings.filterTitle,
                 onDismissRequest = onDismiss,
             ) {
                 Column(
@@ -163,7 +182,7 @@ fun BuyerOverlayHost(
                     verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Md),
                 ) {
                     Text(
-                        text = "Kategori",
+                        text = if (isEn) "Category" else "Kategori",
                         style = PreLuvTypography.Control,
                         color = colors.textPrimary,
                     )
@@ -172,7 +191,7 @@ fun BuyerOverlayHost(
                         verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
                     ) {
                         BuyerFilterChip(
-                            label = "Semua",
+                            label = strings.allCategories,
                             selected = overlay.draft.categoryId == null,
                             onClick = {
                                 onUpdateFilterDraft(null, true, null, false, null, false, null, null, null)
@@ -192,7 +211,7 @@ fun BuyerOverlayHost(
                     }
 
                     Text(
-                        text = "Ukuran",
+                        text = if (isEn) "Size" else "Ukuran",
                         style = PreLuvTypography.Control,
                         color = colors.textPrimary,
                     )
@@ -202,8 +221,9 @@ fun BuyerOverlayHost(
                     ) {
                         SizeFilterOption.entries.forEach { opt ->
                             val selected = (overlay.draft.sizeFilterCode.orEmpty()) == opt.code
+                            val sizeLabel = if (opt == SizeFilterOption.ALL) strings.allCategories else opt.label
                             BuyerFilterChip(
-                                label = opt.label,
+                                label = sizeLabel,
                                 selected = selected,
                                 onClick = {
                                     onUpdateFilterDraft(
@@ -223,7 +243,7 @@ fun BuyerOverlayHost(
                     }
 
                     Text(
-                        text = "Kecamatan Malang",
+                        text = if (isEn) "Malang Area" else "Kecamatan Malang",
                         style = PreLuvTypography.Control,
                         color = colors.textPrimary,
                     )
@@ -232,7 +252,7 @@ fun BuyerOverlayHost(
                         verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
                     ) {
                         BuyerFilterChip(
-                            label = "Semua Area",
+                            label = strings.allAreas,
                             selected = overlay.draft.districtCode.isNullOrBlank(),
                             onClick = {
                                 onUpdateFilterDraft(null, false, null, false, null, true, null, null, null)
@@ -252,7 +272,7 @@ fun BuyerOverlayHost(
                     }
 
                     Text(
-                        text = "Rentang Harga (Rupiah)",
+                        text = if (isEn) "Price Range (IDR)" else "Rentang Harga (Rupiah)",
                         style = PreLuvTypography.Control,
                         color = colors.textPrimary,
                     )
@@ -275,7 +295,7 @@ fun BuyerOverlayHost(
                                     null,
                                 )
                             },
-                            label = "Harga Min",
+                            label = if (isEn) "Min Price" else "Harga Min",
                             placeholder = "30000",
                             errorText = if (overlay.priceError != null) "Cek batas min" else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -296,7 +316,7 @@ fun BuyerOverlayHost(
                                     value.filter(Char::isDigit),
                                 )
                             },
-                            label = "Harga Max",
+                            label = if (isEn) "Max Price" else "Harga Max",
                             placeholder = "100000",
                             errorText = if (overlay.priceError != null) "Cek batas max" else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -313,23 +333,57 @@ fun BuyerOverlayHost(
                     }
 
                     Text(
-                        text = "Urutkan",
+                        text = strings.sortTitle,
                         style = PreLuvTypography.Control,
                         color = colors.textPrimary,
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
-                        verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.stage,
+                        border = BorderStroke(1.dp, colors.borderSubtle),
                     ) {
-                        CatalogSortOption.entries.forEach { sort ->
-                            BuyerFilterChip(
-                                label = sort.label,
-                                selected = overlay.draft.sortBy == sort,
-                                onClick = {
-                                    onUpdateFilterDraft(null, false, null, false, null, false, sort, null, null)
-                                },
-                                solidEmeraldWhenSelected = true,
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CatalogSortOption.entries.forEach { sort ->
+                                val selected = overlay.draft.sortBy == sort
+                                val sortLabel = if (isEn) {
+                                    when (sort) {
+                                        CatalogSortOption.TERBARU -> "Newest"
+                                        CatalogSortOption.TERMURAH -> "Lowest"
+                                        CatalogSortOption.TERMAHAL -> "Highest"
+                                    }
+                                } else {
+                                    sort.label
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            onUpdateFilterDraft(null, false, null, false, null, false, sort, null, null)
+                                        },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (selected) colors.actionPrimary else colors.stage,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = sortLabel,
+                                            style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (selected) colors.actionPrimaryFg else colors.textSecondary,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -338,13 +392,13 @@ fun BuyerOverlayHost(
                         horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
                     ) {
                         PreLuvButton(
-                            text = "Reset",
+                            text = strings.reset,
                             onClick = onResetFilters,
                             variant = PreLuvButtonVariant.Outline,
                             modifier = Modifier.weight(0.4f),
                         )
                         PreLuvButton(
-                            text = "Terapkan Filter",
+                            text = strings.apply,
                             onClick = onApplyFilterSheet,
                             variant = PreLuvButtonVariant.Primary,
                             modifier = Modifier.weight(0.6f),
@@ -562,38 +616,53 @@ fun BuyerOverlayHost(
                     style = PreLuvTypography.Control,
                     color = colors.textPrimary,
                 )
-                Row(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.stage,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
                 ) {
-                    SimulationPaymentStatus.entries.forEach { st ->
-                        val selected = overlay.simStatus == st
-                        val bg = when {
-                            selected && st == SimulationPaymentStatus.PENDING -> colors.statusReservedBg
-                            selected && st == SimulationPaymentStatus.SUCCESS -> colors.actionSelected
-                            selected && st == SimulationPaymentStatus.FAILED -> colors.statusErrorBg
-                            else -> colors.stage
-                        }
-                        val fg = when {
-                            selected && st == SimulationPaymentStatus.PENDING -> colors.statusReservedFg
-                            selected && st == SimulationPaymentStatus.SUCCESS -> colors.actionSelectedFg
-                            selected && st == SimulationPaymentStatus.FAILED -> colors.statusErrorFg
-                            else -> colors.textSecondary
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(PreLuvRadius.Pill))
-                                .clickable { onUpdatePaymentSim(null, st) },
-                            shape = RoundedCornerShape(PreLuvRadius.Pill),
-                            color = bg,
-                        ) {
-                            Text(
-                                text = st.label,
-                                style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
-                                color = fg,
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                            )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SimulationPaymentStatus.entries.forEach { st ->
+                            val selected = overlay.simStatus == st
+                            val bg = when {
+                                selected && st == SimulationPaymentStatus.PENDING -> colors.statusReservedBg
+                                selected && st == SimulationPaymentStatus.SUCCESS -> colors.actionSelected
+                                selected && st == SimulationPaymentStatus.FAILED -> colors.statusErrorBg
+                                else -> colors.stage
+                            }
+                            val fg = when {
+                                selected && st == SimulationPaymentStatus.PENDING -> colors.statusReservedFg
+                                selected && st == SimulationPaymentStatus.SUCCESS -> colors.actionSelectedFg
+                                selected && st == SimulationPaymentStatus.FAILED -> colors.statusErrorFg
+                                else -> colors.textSecondary
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onUpdatePaymentSim(null, st) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = bg,
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = st.label,
+                                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
+                                        color = fg,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -717,7 +786,7 @@ fun BuyerOverlayHost(
                     value = overlay.reasonInput,
                     onValueChange = onUpdateCancelCodReason,
                     label = "Alasan Pembatalan",
-                    placeholder = "Contoh: Jadwal kuliah bentrok, tidak jadi bertemu",
+                    placeholder = "Jadwal kuliah bentrok, tidak jadi bertemu",
                     errorText = overlay.validationError,
                 )
 

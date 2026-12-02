@@ -37,19 +37,19 @@ class BuyerViewModel(
     private val _events = MutableSharedFlow<BuyerNavigationEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<BuyerNavigationEvent> = _events.asSharedFlow()
 
-    private var initialDistrictApplied = false
+    private var lastObservedUserId: String? = null
+    private var hasObservedSession = false
 
     init {
         viewModelScope.launch {
             sessionProvider.sessionState.collect { session ->
-                val shouldSeedDistrict = !initialDistrictApplied && !session.homeDistrictCode.isNullOrBlank()
+                val accountChanged = hasObservedSession && lastObservedUserId != session.userId
+                hasObservedSession = true
+                lastObservedUserId = session.userId
+
                 _uiState.update { current ->
-                    val nextFilter = if (shouldSeedDistrict) {
-                        initialDistrictApplied = true
-                        current.filterState.copy(districtCode = session.homeDistrictCode)
-                    } else {
-                        current.filterState
-                    }
+                    // Default catalog filter stays on All Areas (null) so cross-district listings are visible immediately.
+                    val nextFilter = if (accountChanged) BuyerFilterState() else current.filterState
                     current.copy(
                         isAuthenticated = session.isAuthenticated,
                         currentUserId = session.userId,
@@ -57,10 +57,38 @@ class BuyerViewModel(
                         currentDistrictCode = session.homeDistrictCode,
                         filterState = nextFilter,
                         filteredCatalogItems = applyCatalogFilters(current.allCatalogItems, nextFilter),
+                        favorites = if (accountChanged) emptyList() else current.favorites,
+                        chatThreads = if (accountChanged) emptyList() else current.chatThreads,
+                        activeChat = if (accountChanged) null else current.activeChat,
+                        agreements = if (accountChanged) emptyList() else current.agreements,
+                        selectedCod = if (accountChanged) null else current.selectedCod,
+                        selectedDetail = if (accountChanged) null else current.selectedDetail,
+                        overlay = if (accountChanged) BuyerOverlayState.None else current.overlay,
+                        feedbackMessage = if (accountChanged) null else current.feedbackMessage,
+                        errorMessage = if (accountChanged) null else current.errorMessage,
                     )
                 }
                 refreshAll()
             }
+        }
+    }
+
+    fun resetUserSessionState() {
+        val resetFilter = BuyerFilterState()
+        _uiState.update { current ->
+            current.copy(
+                filterState = resetFilter,
+                filteredCatalogItems = applyCatalogFilters(current.allCatalogItems, resetFilter),
+                favorites = emptyList(),
+                chatThreads = emptyList(),
+                activeChat = null,
+                agreements = emptyList(),
+                selectedCod = null,
+                selectedDetail = null,
+                overlay = BuyerOverlayState.None,
+                feedbackMessage = null,
+                errorMessage = null,
+            )
         }
     }
 

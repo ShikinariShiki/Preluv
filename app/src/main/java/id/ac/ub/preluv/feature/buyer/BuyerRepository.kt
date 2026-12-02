@@ -80,6 +80,7 @@ interface BuyerDataSource {
 
     suspend fun fetchActiveCategories(): List<CategoryDto>
     suspend fun fetchCatalogProducts(): List<ProductDto>
+    suspend fun fetchSellerPendingAvailableProducts(userId: String): List<ProductDto> = emptyList()
     suspend fun fetchProductsByIds(listingIds: List<String>): List<ProductDto>
     suspend fun fetchProductById(listingId: String): ProductDto?
     suspend fun fetchListingPhotos(listingIds: List<String>): List<ListingPhotoDto>
@@ -199,6 +200,18 @@ class SupabaseBuyerDataSource(
                 filter {
                     eq("availability_status", AvailabilityStatus.AVAILABLE.dbValue)
                     eq("moderation_status", ModerationStatus.APPROVED.dbValue)
+                }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList()
+
+    override suspend fun fetchSellerPendingAvailableProducts(userId: String): List<ProductDto> =
+        client.from("products")
+            .select {
+                filter {
+                    eq("seller_id", userId)
+                    eq("availability_status", AvailabilityStatus.AVAILABLE.dbValue)
+                    eq("moderation_status", ModerationStatus.PENDING.dbValue)
                 }
                 order("created_at", Order.DESCENDING)
             }
@@ -643,19 +656,114 @@ class InMemorySampleBuyerDataSource : BuyerDataSource {
             swapEnabled = false,
             createdAt = "2026-11-25T16:00:00Z",
         ),
+        ProductDto(
+            listingId = "list-overshirt-08",
+            sellerId = "user-dimas",
+            categoryId = "cat-luaran",
+            title = "Overshirt Corduroy Coklat Tua",
+            description = "Corduroy halus nyaman dijadikan outer harian, kancing penuh tanpa robek.",
+            priceIdr = 92000,
+            districtCode = DistrictOption.KEDUNGKANDANG.code,
+            sizeLabel = "XL",
+            sizeFilterCode = "xl",
+            conditionCode = "Baik",
+            defectDescription = "",
+            availabilityStatus = AvailabilityStatus.AVAILABLE.dbValue,
+            moderationStatus = ModerationStatus.APPROVED.dbValue,
+            swapEnabled = true,
+            createdAt = "2026-11-26T07:30:00Z",
+        ),
     )
 
     private val photos = mutableListOf(
-        ListingPhotoDto("ph-f1", "list-flanel-01", "sample/flanel/front", PhotoRole.FRONT.dbValue, 0, true),
-        ListingPhotoDto("ph-f2", "list-flanel-01", "sample/flanel/back", PhotoRole.BACK.dbValue, 1, false),
-        ListingPhotoDto("ph-f3", "list-flanel-01", "sample/flanel/detail", PhotoRole.DETAIL.dbValue, 2, false),
-        ListingPhotoDto("ph-f4", "list-flanel-01", "sample/flanel/defect", PhotoRole.DEFECT.dbValue, 3, false),
-        ListingPhotoDto("ph-d1", "list-denim-02", "sample/denim/front", PhotoRole.FRONT.dbValue, 0, true),
-        ListingPhotoDto("ph-d2", "list-denim-02", "sample/denim/defect", PhotoRole.DEFECT.dbValue, 1, false),
-        ListingPhotoDto("ph-k1", "list-kardigan-03", "sample/kardigan/front", PhotoRole.FRONT.dbValue, 0, true),
-        ListingPhotoDto("ph-c1", "list-chino-04", "sample/chino/front", PhotoRole.FRONT.dbValue, 0, true),
-        ListingPhotoDto("ph-l1", "list-linen-05", "sample/linen/front", PhotoRole.FRONT.dbValue, 0, true),
-        ListingPhotoDto("ph-t1", "list-kaos-06", "sample/kaos/front", PhotoRole.FRONT.dbValue, 0, true),
+        ListingPhotoDto(
+            "ph-f1",
+            "list-flanel-01",
+            "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.FRONT.dbValue,
+            0,
+            true,
+        ),
+        ListingPhotoDto(
+            "ph-f2",
+            "list-flanel-01",
+            "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.BACK.dbValue,
+            1,
+            false,
+        ),
+        ListingPhotoDto(
+            "ph-f3",
+            "list-flanel-01",
+            "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.DETAIL.dbValue,
+            2,
+            false,
+        ),
+        ListingPhotoDto(
+            "ph-f4",
+            "list-flanel-01",
+            "sample/flanel/defect",
+            PhotoRole.DEFECT.dbValue,
+            3,
+            false,
+        ),
+        ListingPhotoDto(
+            "ph-d1",
+            "list-denim-02",
+            "https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.FRONT.dbValue,
+            0,
+            true,
+        ),
+        ListingPhotoDto(
+            "ph-d2",
+            "list-denim-02",
+            "sample/denim/defect",
+            PhotoRole.DEFECT.dbValue,
+            1,
+            false,
+        ),
+        ListingPhotoDto(
+            "ph-k1",
+            "list-kardigan-03",
+            "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.FRONT.dbValue,
+            0,
+            true,
+        ),
+        ListingPhotoDto(
+            "ph-c1",
+            "list-chino-04",
+            "https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.FRONT.dbValue,
+            0,
+            true,
+        ),
+        ListingPhotoDto(
+            "ph-l1",
+            "list-linen-05",
+            "https://images.unsplash.com/photo-1564257631407-4deb1f99d992?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.FRONT.dbValue,
+            0,
+            true,
+        ),
+        ListingPhotoDto(
+            "ph-t1",
+            "list-kaos-06",
+            "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.FRONT.dbValue,
+            0,
+            true,
+        ),
+        ListingPhotoDto(
+            "ph-o1",
+            "list-overshirt-08",
+            "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=800&q=80",
+            PhotoRole.FRONT.dbValue,
+            0,
+            true,
+        ),
     )
 
     private val measurements = mutableListOf(
@@ -669,6 +777,8 @@ class InMemorySampleBuyerDataSource : BuyerDataSource {
         ListingMeasurementDto("ms-8", "list-chino-04", MeasurementType.BOTTOM_LENGTH.dbValue, 96.0),
         ListingMeasurementDto("ms-9", "list-linen-05", MeasurementType.CHEST_WIDTH.dbValue, 47.0),
         ListingMeasurementDto("ms-10", "list-linen-05", MeasurementType.TOP_LENGTH.dbValue, 63.0),
+        ListingMeasurementDto("ms-11", "list-overshirt-08", MeasurementType.CHEST_WIDTH.dbValue, 60.0),
+        ListingMeasurementDto("ms-12", "list-overshirt-08", MeasurementType.TOP_LENGTH.dbValue, 73.0),
     )
 
     val favorites = mutableListOf(
@@ -723,6 +833,13 @@ class InMemorySampleBuyerDataSource : BuyerDataSource {
         products.filter {
             it.availabilityStatus == AvailabilityStatus.AVAILABLE.dbValue &&
                 it.moderationStatus == ModerationStatus.APPROVED.dbValue
+        }
+
+    override suspend fun fetchSellerPendingAvailableProducts(userId: String): List<ProductDto> =
+        products.filter {
+            it.sellerId == userId &&
+                it.availabilityStatus == AvailabilityStatus.AVAILABLE.dbValue &&
+                it.moderationStatus == ModerationStatus.PENDING.dbValue
         }
 
     override suspend fun fetchProductsByIds(listingIds: List<String>): List<ProductDto> =
@@ -940,14 +1057,68 @@ class DefaultBuyerRepository(
     private val dataSource: BuyerDataSource,
 ) : BuyerRepository {
 
+    private val demoFallbackDataSource by lazy { InMemorySampleBuyerDataSource() }
+
+    private fun isDemoListingId(listingId: String): Boolean =
+        dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && listingId.startsWith("list-")
+
+    private fun isDemoConversationId(conversationId: String): Boolean =
+        dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && conversationId.startsWith("conv-")
+
+    private suspend fun buildDemoCategoryRemap(liveCategories: List<CategoryDto>): Map<String, String> {
+        val demoCats = demoFallbackDataSource.fetchActiveCategories()
+        val liveBySlug = liveCategories.associateBy { it.name.lowercase() }
+        val liveByLabel = liveCategories.associateBy { it.label.lowercase() }
+        return demoCats.associate { demoCat ->
+            val matched = liveBySlug[demoCat.name.lowercase()]
+                ?: liveByLabel[demoCat.label.lowercase()]
+            demoCat.categoryId to (matched?.categoryId ?: demoCat.categoryId)
+        }
+    }
+
     override suspend fun loadBuyerSnapshot(): Result<BuyerSnapshot> = runCatching {
         val session = sessionProvider.sessionState.value
         val userId = session.userId
-        val categories = dataSource.fetchActiveCategories()
+        val fetchedCategories = runCatching { dataSource.fetchActiveCategories() }.getOrDefault(emptyList())
+        val categories = if (fetchedCategories.isNotEmpty()) {
+            fetchedCategories
+        } else {
+            demoFallbackDataSource.fetchActiveCategories()
+        }
         val categoryMap = categories.associate { it.categoryId to it.label }
-        val catalogProducts = dataSource.fetchCatalogProducts()
-        val profiles = runCatching { dataSource.fetchPublicProfiles() }.getOrDefault(emptyList())
-        val profileMap = profiles.associateBy { it.userId }
+
+        val liveApproved = runCatching { dataSource.fetchCatalogProducts() }.getOrDefault(emptyList())
+        val ownPending = if (userId != null) {
+            runCatching { dataSource.fetchSellerPendingAvailableProducts(userId) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        val mergedLiveProducts = (ownPending + liveApproved).distinctBy { it.listingId }
+
+        val shouldAttachDemoCatalog =
+            dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && mergedLiveProducts.size < 3
+
+        val demoProductsRemapped = if (shouldAttachDemoCatalog) {
+            val catRemap = buildDemoCategoryRemap(categories)
+            val liveTitles = mergedLiveProducts.map { it.title.trim().lowercase() }.toSet()
+            demoFallbackDataSource.fetchCatalogProducts()
+                .filterNot { it.title.trim().lowercase() in liveTitles }
+                .map { prod ->
+                    prod.copy(categoryId = catRemap[prod.categoryId] ?: prod.categoryId)
+                }
+        } else {
+            emptyList()
+        }
+
+        val catalogProducts = mergedLiveProducts + demoProductsRemapped
+
+        val liveProfiles = runCatching { dataSource.fetchPublicProfiles() }.getOrDefault(emptyList())
+        val demoProfiles = if (shouldAttachDemoCatalog) {
+            demoFallbackDataSource.fetchPublicProfiles()
+        } else {
+            emptyList()
+        }
+        val profileMap = (demoProfiles + liveProfiles).associateBy { it.userId }
 
         val favoritesRaw = if (userId != null || dataSource.sourceMode == BuyerDataSourceMode.SAMPLE_OFFLINE) {
             runCatching { dataSource.fetchFavorites(userId ?: "guest-or-sample") }.getOrDefault(emptyList())
@@ -955,8 +1126,22 @@ class DefaultBuyerRepository(
             emptyList()
         }
 
+        val demoFavoritesRaw = if (dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && userId != null) {
+            demoFallbackDataSource.favorites.filter { it.userId == userId }
+        } else {
+            emptyList()
+        }
+
+        val combinedFavoritesRaw = (favoritesRaw + demoFavoritesRaw).distinctBy { it.listingId }
+
         val conversationsRaw = if (userId != null || dataSource.sourceMode == BuyerDataSourceMode.SAMPLE_OFFLINE) {
             runCatching { dataSource.fetchConversations(userId ?: "guest-or-sample") }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+
+        val demoConversationsRaw = if (dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && userId != null) {
+            demoFallbackDataSource.conversations.filter { it.buyerId == userId || it.sellerId == userId }
         } else {
             emptyList()
         }
@@ -967,25 +1152,60 @@ class DefaultBuyerRepository(
             emptyList()
         }
 
-        val extraIds = (favoritesRaw.map { it.listingId } +
+        val liveExtraIds = (favoritesRaw.map { it.listingId } +
             conversationsRaw.map { it.listingId } +
             agreementsRaw.map { it.listingId })
             .distinct()
-            .filter { id -> catalogProducts.none { it.listingId == id } }
+            .filter { id -> !isDemoListingId(id) && mergedLiveProducts.none { it.listingId == id } }
 
-        val extraProducts = if (extraIds.isNotEmpty()) {
-            runCatching { dataSource.fetchProductsByIds(extraIds) }.getOrDefault(emptyList())
+        val extraLiveProducts = if (liveExtraIds.isNotEmpty()) {
+            runCatching { dataSource.fetchProductsByIds(liveExtraIds) }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
 
-        val allProductsMap = (catalogProducts + extraProducts).associateBy { it.listingId }
-        val allListingIds = allProductsMap.keys.toList()
-        val photos = runCatching { dataSource.fetchListingPhotos(allListingIds) }.getOrDefault(emptyList())
-        val photosByListing = photos.groupBy { it.listingId }
-        val measurements = runCatching { dataSource.fetchListingMeasurements(allListingIds) }.getOrDefault(emptyList())
-        val measurementsByListing = measurements.groupBy { it.listingId }
-        val favoriteListingIds = favoritesRaw.map { it.listingId }.toSet()
+        val demoExtraIds = (demoFavoritesRaw.map { it.listingId } + demoConversationsRaw.map { it.listingId })
+            .distinct()
+            .filter { id -> demoProductsRemapped.none { it.listingId == id } }
+
+        val extraDemoProducts = if (demoExtraIds.isNotEmpty()) {
+            val catRemap = buildDemoCategoryRemap(categories)
+            demoFallbackDataSource.fetchProductsByIds(demoExtraIds).map { prod ->
+                prod.copy(categoryId = catRemap[prod.categoryId] ?: prod.categoryId)
+            }
+        } else {
+            emptyList()
+        }
+
+        val allLiveIds = (mergedLiveProducts + extraLiveProducts).map { it.listingId }.distinct()
+        val allDemoIds = (demoProductsRemapped + extraDemoProducts).map { it.listingId }.distinct()
+
+        val allProductsMap = (catalogProducts + extraLiveProducts + extraDemoProducts).associateBy { it.listingId }
+
+        val livePhotos = if (allLiveIds.isNotEmpty()) {
+            runCatching { dataSource.fetchListingPhotos(allLiveIds) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        val demoPhotos = if (allDemoIds.isNotEmpty()) {
+            demoFallbackDataSource.fetchListingPhotos(allDemoIds)
+        } else {
+            emptyList()
+        }
+        val photosByListing = (livePhotos + demoPhotos).groupBy { it.listingId }
+
+        val liveMeasurements = if (allLiveIds.isNotEmpty()) {
+            runCatching { dataSource.fetchListingMeasurements(allLiveIds) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        val demoMeasurements = if (allDemoIds.isNotEmpty()) {
+            demoFallbackDataSource.fetchListingMeasurements(allDemoIds)
+        } else {
+            emptyList()
+        }
+        val measurementsByListing = (liveMeasurements + demoMeasurements).groupBy { it.listingId }
+        val favoriteListingIds = combinedFavoritesRaw.map { it.listingId }.toSet()
 
         val catalogItems = catalogProducts.map { product ->
             val listingPhotos = photosByListing[product.listingId].orEmpty()
@@ -1000,7 +1220,7 @@ class DefaultBuyerRepository(
             )
         }
 
-        val favoriteItems = favoritesRaw.mapNotNull { fav ->
+        val favoriteItems = combinedFavoritesRaw.mapNotNull { fav ->
             val product = allProductsMap[fav.listingId] ?: return@mapNotNull null
             val listingPhotos = photosByListing[product.listingId].orEmpty()
             FavoriteItem(
@@ -1016,6 +1236,13 @@ class DefaultBuyerRepository(
             dataSource.fetchOffersForConversations(conversationsRaw.map { it.conversationId })
         }.getOrDefault(emptyList()).groupBy { it.conversationId }
 
+        val demoOffersForConvs = if (demoConversationsRaw.isNotEmpty()) {
+            demoFallbackDataSource.fetchOffersForConversations(demoConversationsRaw.map { it.conversationId })
+                .groupBy { it.conversationId }
+        } else {
+            emptyMap()
+        }
+
         val activeAgreementsByListing = agreementsRaw
             .filter {
                 val status = CodStatus.fromDb(it.status)
@@ -1023,7 +1250,7 @@ class DefaultBuyerRepository(
             }
             .associateBy { it.listingId }
 
-        val threadSummaries = conversationsRaw.mapNotNull { conv ->
+        val liveThreadSummaries = conversationsRaw.mapNotNull { conv ->
             val product = allProductsMap[conv.listingId] ?: return@mapNotNull null
             val listingPhotos = photosByListing[product.listingId].orEmpty()
             val msgs = runCatching { dataSource.fetchMessages(conv.conversationId) }.getOrDefault(emptyList())
@@ -1038,6 +1265,24 @@ class DefaultBuyerRepository(
                 activeAgreement = activeAgreementsByListing[conv.listingId],
             )
         }
+
+        val demoThreadSummaries = demoConversationsRaw.mapNotNull { conv ->
+            val product = allProductsMap[conv.listingId] ?: return@mapNotNull null
+            val listingPhotos = photosByListing[product.listingId].orEmpty()
+            val msgs = demoFallbackDataSource.fetchMessages(conv.conversationId)
+            val latestOffer = demoOffersForConvs[conv.conversationId]?.maxByOrNull { it.createdAt.orEmpty() }
+            ChatThreadSummary(
+                conversation = conv,
+                product = product,
+                sellerName = profileMap[conv.sellerId]?.displayName ?: "Penjual Kampus",
+                coverPhoto = listingPhotos.firstOrNull { it.isCover } ?: listingPhotos.firstOrNull(),
+                lastMessageBody = msgs.lastOrNull()?.body,
+                latestOffer = latestOffer,
+                activeAgreement = null,
+            )
+        }
+
+        val threadSummaries = liveThreadSummaries + demoThreadSummaries
 
         val codSummaries = agreementsRaw.mapNotNull { agreement ->
             val product = allProductsMap[agreement.listingId] ?: return@mapNotNull null
@@ -1079,23 +1324,26 @@ class DefaultBuyerRepository(
     }
 
     override suspend fun loadItemDetail(listingId: String): Result<ItemDetail> = runCatching {
-        val product = dataSource.fetchProductById(listingId)
+        val activeSource = if (isDemoListingId(listingId)) demoFallbackDataSource else dataSource
+        val product = activeSource.fetchProductById(listingId)
             ?: throw IllegalStateException("Pakaian tidak ditemukan atau sudah tidak tersedia.")
-        val categories = runCatching { dataSource.fetchActiveCategories() }.getOrDefault(emptyList())
+        val categories = runCatching { activeSource.fetchActiveCategories() }.getOrDefault(emptyList())
         val categoryLabel = categories.firstOrNull { it.categoryId == product.categoryId }?.label ?: "Pakaian"
-        val photos = runCatching { dataSource.fetchListingPhotos(listOf(listingId)) }.getOrDefault(emptyList())
-        val measurements = runCatching { dataSource.fetchListingMeasurements(listOf(listingId)) }.getOrDefault(emptyList())
-        val profiles = runCatching { dataSource.fetchPublicProfiles() }.getOrDefault(emptyList())
+        val photos = runCatching { activeSource.fetchListingPhotos(listOf(listingId)) }.getOrDefault(emptyList())
+        val measurements = runCatching { activeSource.fetchListingMeasurements(listOf(listingId)) }.getOrDefault(emptyList())
+        val profiles = runCatching { activeSource.fetchPublicProfiles() }.getOrDefault(emptyList())
         val sellerProfile = profiles.firstOrNull { it.userId == product.sellerId }
 
         val session = sessionProvider.sessionState.value
         val userId = session.userId
-        val favorites = if (userId != null || dataSource.sourceMode == BuyerDataSourceMode.SAMPLE_OFFLINE) {
+        val favorites = if (isDemoListingId(listingId)) {
+            if (userId != null) demoFallbackDataSource.favorites.filter { it.userId == userId } else emptyList()
+        } else if (userId != null || dataSource.sourceMode == BuyerDataSourceMode.SAMPLE_OFFLINE) {
             runCatching { dataSource.fetchFavorites(userId ?: "guest-or-sample") }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
-        val agreements = if (userId != null) {
+        val agreements = if (!isDemoListingId(listingId) && userId != null) {
             runCatching { dataSource.fetchCodAgreements(userId) }.getOrDefault(emptyList())
         } else {
             emptyList()
@@ -1104,7 +1352,9 @@ class DefaultBuyerRepository(
             it.listingId == listingId &&
                 (CodStatus.fromDb(it.status) == CodStatus.ACTIVE || CodStatus.fromDb(it.status) == CodStatus.OVERDUE)
         }
-        val conversations = if (userId != null) {
+        val conversations = if (isDemoListingId(listingId) && userId != null) {
+            demoFallbackDataSource.conversations.filter { it.buyerId == userId }
+        } else if (userId != null) {
             runCatching { dataSource.fetchConversations(userId) }.getOrDefault(emptyList())
         } else {
             emptyList()
@@ -1126,51 +1376,67 @@ class DefaultBuyerRepository(
 
     override suspend fun toggleFavorite(listingId: String): Result<Boolean> = runCatching {
         val userId = requireAuthenticatedUserId()
-        val existing = dataSource.fetchFavorites(userId).firstOrNull { it.listingId == listingId }
-        if (existing != null) {
-            dataSource.deleteFavorite(existing.favoriteId)
-            false
+        if (isDemoListingId(listingId)) {
+            val existing = demoFallbackDataSource.favorites.firstOrNull {
+                it.userId == userId && it.listingId == listingId
+            }
+            if (existing != null) {
+                demoFallbackDataSource.deleteFavorite(existing.favoriteId)
+                false
+            } else {
+                demoFallbackDataSource.insertFavorite(userId, listingId)
+                true
+            }
         } else {
-            dataSource.insertFavorite(userId, listingId)
-            true
+            val existing = dataSource.fetchFavorites(userId).firstOrNull { it.listingId == listingId }
+            if (existing != null) {
+                dataSource.deleteFavorite(existing.favoriteId)
+                false
+            } else {
+                dataSource.insertFavorite(userId, listingId)
+                true
+            }
         }
     }
 
     override suspend fun openOrCreateConversation(listingId: String): Result<ChatThreadState> = runCatching {
         val userId = requireAuthenticatedUserId()
-        val product = dataSource.fetchProductById(listingId)
+        val activeSource = if (isDemoListingId(listingId)) demoFallbackDataSource else dataSource
+        val product = activeSource.fetchProductById(listingId)
             ?: throw IllegalStateException("Pakaian tidak ditemukan.")
         if (product.sellerId == userId) {
             throw IllegalStateException("Kamu tidak dapat membuka chat pembeli untuk listing milik sendiri.")
         }
-        val conv = dataSource.fetchOrInsertConversation(
+        val conv = activeSource.fetchOrInsertConversation(
             listingId = listingId,
             buyerId = userId,
             sellerId = product.sellerId,
         )
-        buildChatThreadState(conv, product, userId)
+        buildChatThreadState(activeSource, conv, product, userId)
     }
 
     override suspend fun loadConversation(conversationId: String): Result<ChatThreadState> = runCatching {
         val userId = requireAuthenticatedUserId()
-        val conv = dataSource.fetchConversationById(conversationId)
+        val activeSource = if (isDemoConversationId(conversationId)) demoFallbackDataSource else dataSource
+        val conv = activeSource.fetchConversationById(conversationId)
             ?: throw IllegalStateException("Percakapan tidak ditemukan.")
-        val product = dataSource.fetchProductById(conv.listingId)
+        val product = activeSource.fetchProductById(conv.listingId)
             ?: throw IllegalStateException("Listing percakapan tidak ditemukan.")
-        buildChatThreadState(conv, product, userId)
+        buildChatThreadState(activeSource, conv, product, userId)
     }
 
     private suspend fun buildChatThreadState(
+        activeSource: BuyerDataSource,
         conv: ConversationDto,
         product: ProductDto,
         userId: String,
     ): ChatThreadState {
-        val profiles = runCatching { dataSource.fetchPublicProfiles() }.getOrDefault(emptyList())
+        val profiles = runCatching { activeSource.fetchPublicProfiles() }.getOrDefault(emptyList())
         val sellerProfile = profiles.firstOrNull { it.userId == conv.sellerId }
-        val photos = runCatching { dataSource.fetchListingPhotos(listOf(product.listingId)) }.getOrDefault(emptyList())
-        val messages = dataSource.fetchMessages(conv.conversationId).map { ChatMessage.fromDto(it) }
-        val offers = dataSource.fetchOffersForConversation(conv.conversationId).map { BuyerOffer(it) }
-        val agreements = runCatching { dataSource.fetchCodAgreements(userId) }.getOrDefault(emptyList())
+        val photos = runCatching { activeSource.fetchListingPhotos(listOf(product.listingId)) }.getOrDefault(emptyList())
+        val messages = activeSource.fetchMessages(conv.conversationId).map { ChatMessage.fromDto(it) }
+        val offers = activeSource.fetchOffersForConversation(conv.conversationId).map { BuyerOffer(it) }
+        val agreements = runCatching { activeSource.fetchCodAgreements(userId) }.getOrDefault(emptyList())
         val activeAgreement = agreements.firstOrNull {
             it.listingId == product.listingId &&
                 CodStatus.fromDb(it.status) != CodStatus.CANCELLED
@@ -1194,7 +1460,8 @@ class DefaultBuyerRepository(
         val userId = requireAuthenticatedUserId()
         val cleanBody = body.trim()
         require(cleanBody.isNotEmpty()) { "Pesan tidak boleh kosong." }
-        dataSource.insertMessageIdempotent(
+        val activeSource = if (isDemoConversationId(conversationId)) demoFallbackDataSource else dataSource
+        activeSource.insertMessageIdempotent(
             conversationId = conversationId,
             senderId = userId,
             clientRequestId = clientRequestId,
@@ -1215,7 +1482,8 @@ class DefaultBuyerRepository(
         val cleanPlace = meetingPlace.trim()
         require(cleanPlace.isNotEmpty()) { "Titik temu COD wajib diisi." }
 
-        val product = dataSource.fetchProductById(listingId)
+        val activeSource = if (isDemoListingId(listingId)) demoFallbackDataSource else dataSource
+        val product = activeSource.fetchProductById(listingId)
             ?: throw IllegalStateException("Pakaian tidak ditemukan.")
         val status = AvailabilityStatus.fromDb(product.availabilityStatus)
         if (status != AvailabilityStatus.AVAILABLE) {
@@ -1225,7 +1493,7 @@ class DefaultBuyerRepository(
             throw IllegalStateException("Pemilik listing tidak dapat mengajukan tawaran pembeli.")
         }
 
-        dataSource.insertOffer(
+        activeSource.insertOffer(
             conversationId = conversationId,
             listingId = listingId,
             proposedBy = userId,
@@ -1238,7 +1506,12 @@ class DefaultBuyerRepository(
 
     override suspend fun cancelOffer(offerId: String): Result<OfferDto> = runCatching {
         requireAuthenticatedUserId()
-        dataSource.updateOfferStatus(offerId, OfferStatus.CANCELLED)
+        val activeSource = if (dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && offerId.startsWith("off-")) {
+            demoFallbackDataSource
+        } else {
+            dataSource
+        }
+        activeSource.updateOfferStatus(offerId, OfferStatus.CANCELLED)
     }
 
     override suspend fun loadCodSummary(agreementId: String): Result<CodSummary> = runCatching {
@@ -1278,7 +1551,8 @@ class DefaultBuyerRepository(
     ): Result<ReportDto> = runCatching {
         val userId = requireAuthenticatedUserId()
         require(reasonCode.isNotBlank()) { "Alasan laporan wajib dipilih." }
-        dataSource.insertReport(
+        val activeSource = if (isDemoListingId(listingId)) demoFallbackDataSource else dataSource
+        activeSource.insertReport(
             reporterId = userId,
             targetType = ReportTargetType.LISTING,
             targetId = listingId,

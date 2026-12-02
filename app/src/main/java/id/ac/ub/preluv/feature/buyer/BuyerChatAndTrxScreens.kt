@@ -29,14 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Handshake
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -57,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.ac.ub.preluv.core.common.formatRupiah
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.AvailabilityStatus
 import id.ac.ub.preluv.core.model.CodStatus
 import id.ac.ub.preluv.core.model.DistrictOption
@@ -65,7 +62,7 @@ import id.ac.ub.preluv.ui.components.GlassCircleIconButton
 import id.ac.ub.preluv.ui.components.LiquidGlassFloatingNav
 import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
-import id.ac.ub.preluv.ui.components.PreLuvMetaChips
+import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.components.PreLuvNavTab
 import id.ac.ub.preluv.ui.components.PreLuvStatusPill
 import id.ac.ub.preluv.ui.components.PreLuvStatusTone
@@ -88,6 +85,7 @@ fun BuyerChatListScreen(
     onDismissFeedback: () -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
 
     Scaffold(
         containerColor = colors.background,
@@ -117,13 +115,14 @@ fun BuyerChatListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Pesan & Negosiasi",
+                        text = strings.chatTitle,
                         style = PreLuvTypography.ScreenTitle,
                         color = colors.textPrimary,
                     )
-                    PreLuvStatusPill(
-                        text = "${uiState.chatThreads.size} Chat",
-                        tone = PreLuvStatusTone.Available,
+                    Text(
+                        text = "${uiState.chatThreads.size} chat",
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Medium),
+                        color = colors.textSecondary,
                     )
                 }
             }
@@ -225,12 +224,12 @@ fun BuyerChatListScreen(
                             verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
                         ) {
                             Text(
-                                text = "Belum Ada Percakapan",
+                                text = strings.chatEmptyTitle,
                                 style = PreLuvTypography.SectionTitle,
                                 color = colors.textPrimary,
                             )
                             Text(
-                                text = "Buka salah satu pakaian di Jelajah lalu ketuk tombol Chat atau Tawar.",
+                                text = strings.chatEmptyBody,
                                 style = PreLuvTypography.Body,
                                 color = colors.textSecondary,
                             )
@@ -347,16 +346,16 @@ fun BuyerChatScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     GlassCircleIconButton(
-                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Kembali",
+                        icon = PreLuvHairlineIcons.ArrowLeft,
+                        contentDescription = PreLuvStrings.current.back,
                         onClick = onBack,
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(PreLuvRadius.Pill),
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.glassSurface,
                         border = BorderStroke(1.dp, colors.glassBorder),
-                        shadowElevation = 6.dp,
+                        shadowElevation = 4.dp,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -434,7 +433,7 @@ fun BuyerChatScreen(
                                 Surface(
                                     onClick = { onOpenCodSummary(activeAgreement.agreementId) },
                                     modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                                    shape = RoundedCornerShape(PreLuvRadius.Pill),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = colors.actionPrimary,
                                 ) {
                                     Box(
@@ -453,7 +452,7 @@ fun BuyerChatScreen(
                                 Surface(
                                     onClick = { if (canOffer) onOpenOfferSheet() },
                                     modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-                                    shape = RoundedCornerShape(PreLuvRadius.Pill),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = if (canOffer) colors.inkDark else colors.statusClosedBg,
                                 ) {
                                     Box(
@@ -486,7 +485,7 @@ fun BuyerChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PreLuvSpacing.Lg, vertical = PreLuvSpacing.Sm),
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
+                    shape = RoundedCornerShape(16.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.borderSubtle),
                     shadowElevation = 4.dp,
@@ -499,8 +498,8 @@ fun BuyerChatScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         GlassCircleIconButton(
-                            icon = Icons.Outlined.Add,
-                            contentDescription = "Ajukan Tawaran",
+                            icon = PreLuvHairlineIcons.PlusCircle,
+                            contentDescription = PreLuvStrings.current.makeOffer,
                             onClick = onOpenOfferSheet,
                             size = 42.dp,
                         )
@@ -700,8 +699,8 @@ private fun FailedChatBubble(
         }
         Surface(
             onClick = onRetry,
-            modifier = Modifier.defaultMinSize(minHeight = 40.dp),
-            shape = RoundedCornerShape(PreLuvRadius.Pill),
+            modifier = Modifier.defaultMinSize(minHeight = 38.dp),
+            shape = RoundedCornerShape(8.dp),
             color = colors.statusErrorBg,
             border = BorderStroke(1.dp, colors.statusErrorFg),
         ) {
@@ -779,9 +778,10 @@ private fun InlineOfferCard(
                 style = PreLuvTypography.Price,
                 color = colors.actionPrimary,
             )
-            PreLuvMetaChips(
-                items = listOf(offer.meetingPlace, formatCodTimestamp(offer.meetingAt)),
-                compact = true,
+            Text(
+                text = "${offer.meetingPlace} · ${formatCodTimestamp(offer.meetingAt)}",
+                style = PreLuvTypography.Caption,
+                color = colors.textSecondary,
             )
 
             when (status) {
@@ -1013,7 +1013,7 @@ fun BuyerCodSummaryScreen(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(PreLuvSpacing.Sm),
-                            shape = RoundedCornerShape(PreLuvRadius.Pill),
+                            shape = RoundedCornerShape(8.dp),
                             color = colors.inkDark,
                         ) {
                             Row(
@@ -1022,7 +1022,7 @@ fun BuyerCodSummaryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.LocationOn,
+                                    imageVector = PreLuvHairlineIcons.MapPin,
                                     contentDescription = null,
                                     tint = colors.inkDarkFg,
                                     modifier = Modifier.size(14.dp),
@@ -1081,12 +1081,10 @@ fun BuyerCodSummaryScreen(
                             style = PreLuvTypography.Price,
                             color = colors.actionPrimary,
                         )
-                        PreLuvMetaChips(
-                            items = listOf(
-                                summary.counterpartyName,
-                                summary.product.sizeLabel,
-                            ),
-                            compact = true,
+                        Text(
+                            text = "${summary.counterpartyName} · ${summary.product.sizeLabel}",
+                            style = PreLuvTypography.Caption,
+                            color = colors.textSecondary,
                         )
                     }
                 }
@@ -1109,7 +1107,7 @@ fun BuyerCodSummaryScreen(
                         color = colors.textPrimary,
                     )
                     listOf(
-                        "Tawaran dan titik temu sudah terkunci atomik",
+                        "Harga dan titik temu COD sudah disepakati bersama",
                         "Periksa langsung jahitan, ukuran, dan kondisi saat bertemu",
                         "Ketuk Konfirmasi Selesai setelah barang diterima",
                     ).forEach { step ->
@@ -1118,7 +1116,7 @@ fun BuyerCodSummaryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
+                                imageVector = PreLuvHairlineIcons.Check,
                                 contentDescription = null,
                                 tint = colors.actionPrimary,
                                 modifier = Modifier.size(16.dp),
@@ -1276,9 +1274,10 @@ fun BuyerSwapScreen(
                         style = PreLuvTypography.Price,
                         color = colors.actionPrimary,
                     )
-                    PreLuvMetaChips(
-                        items = listOf("SIMULASI Pasca-PAM", "Usulan masuk ke Ruang Chat"),
-                        compact = true,
+                    Text(
+                        text = "Simulasi Pasca-PAM · Usulan masuk ke Ruang Chat",
+                        style = PreLuvTypography.Caption,
+                        color = colors.textSecondary,
                     )
                 }
             }
@@ -1310,9 +1309,10 @@ private fun SwapComparisonCard(
             modifier = Modifier.padding(PreLuvSpacing.Md),
             verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
         ) {
-            PreLuvStatusPill(
+            Text(
                 text = badgeLabel,
-                tone = if (highlighted) PreLuvStatusTone.Available else PreLuvStatusTone.Closed,
+                style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
+                color = if (highlighted) colors.actionSelectedFg else colors.textSecondary,
             )
             BuyerGarmentStageImage(
                 imageUrl = imageUrl,
@@ -1334,7 +1334,11 @@ private fun SwapComparisonCard(
                 style = PreLuvTypography.Control.copy(fontWeight = FontWeight.Bold),
                 color = colors.actionPrimary,
             )
-            PreLuvMetaChips(items = listOf(sizeLabel), compact = true)
+            Text(
+                text = "Ukuran $sizeLabel",
+                style = PreLuvTypography.Caption,
+                color = colors.textSecondary,
+            )
         }
     }
 }

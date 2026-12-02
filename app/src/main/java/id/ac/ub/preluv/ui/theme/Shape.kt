@@ -17,7 +17,9 @@ object PreLuvSpacing {
 }
 
 object PreLuvRadius {
+    val MicroBadge = 6.dp
     val Small = 10.dp
+    val Control = 12.dp
     val Medium = 16.dp
     val Card = 16.dp
     val Large = 24.dp

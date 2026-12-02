@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -46,8 +43,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.AvailabilityStatus
 import id.ac.ub.preluv.ui.components.GlassCircleIconButton
+import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.components.PreLuvStatusTone
 import id.ac.ub.preluv.ui.theme.PreLuvColors
 import id.ac.ub.preluv.ui.theme.PreLuvRadius
@@ -80,8 +79,8 @@ internal fun BuyerTopHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassCircleIconButton(
-                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Kembali",
+                icon = PreLuvHairlineIcons.ArrowLeft,
+                contentDescription = PreLuvStrings.current.back,
                 onClick = onBack,
             )
             Text(
@@ -109,7 +108,7 @@ internal fun BuyerFeedbackBanner(
     val colors = PreLuvColors.current
     val bg = if (isError) colors.statusErrorBg else colors.actionSelected
     val fg = if (isError) colors.statusErrorFg else colors.actionSelectedFg
-    val icon = if (isError) Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle
+    val icon = if (isError) Icons.Outlined.ErrorOutline else PreLuvHairlineIcons.Check
 
     Surface(
         modifier = modifier
@@ -165,17 +164,18 @@ internal fun BuyerFilterChip(
         else -> colors.borderSubtle
     }
 
+    val shape = RoundedCornerShape(8.dp)
     Surface(
         modifier = modifier
-            .defaultMinSize(minHeight = 40.dp)
-            .clip(RoundedCornerShape(PreLuvRadius.Pill))
+            .defaultMinSize(minHeight = 38.dp)
+            .clip(shape)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(PreLuvRadius.Pill),
+        shape = shape,
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -270,25 +270,11 @@ internal fun BuyerGarmentStageImage(
                     )
                 },
                 error = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(PreLuvSpacing.Md),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.BrokenImage,
-                            contentDescription = "Foto gagal dimuat",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(28.dp),
-                        )
-                        Text(
-                            text = "Foto tidak tersedia",
-                            style = PreLuvTypography.Caption,
-                            color = colors.textSecondary,
-                        )
-                    }
+                    SampleGarmentIllustration(
+                        title = title,
+                        isDefectView = isDefectView,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 },
             )
         }

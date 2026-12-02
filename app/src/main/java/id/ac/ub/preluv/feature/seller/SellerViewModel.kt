@@ -27,6 +27,8 @@ data class SellerUiState(
     val categories: List<CategoryDto> = emptyList(),
     val listings: List<ProductDto> = emptyList(),
     val listingPhotosMap: Map<String, String> = emptyMap(),
+    val listingChestWidthMap: Map<String, Double> = emptyMap(),
+    val listingPhotoCountMap: Map<String, Int> = emptyMap(),
     val incomingOffers: List<SellerOfferItem> = emptyList(),
     val codOrders: List<SellerOrderItem> = emptyList(),
     val errorMessage: String? = null,
@@ -75,6 +77,8 @@ class SellerViewModel(
             _uiState.update { current ->
                 val resolvedListings = snapshot?.listings ?: current.listings
                 val resolvedPhotos = snapshot?.coverPhotoUrls ?: current.listingPhotosMap
+                val resolvedChestWidths = snapshot?.chestWidthCmByListing ?: current.listingChestWidthMap
+                val resolvedPhotoCounts = snapshot?.photoCountByListing ?: current.listingPhotoCountMap
                 val sellerName = profile?.displayName?.ifBlank { current.headerInfo.sellerName }
                     ?: current.headerInfo.sellerName
                 val districtLabel = profile?.homeDistrictCode?.let { DistrictOption.displayLabel(it) }
@@ -86,6 +90,8 @@ class SellerViewModel(
                     categories = fetchedCategories.ifEmpty { current.categories },
                     listings = resolvedListings,
                     listingPhotosMap = resolvedPhotos,
+                    listingChestWidthMap = resolvedChestWidths,
+                    listingPhotoCountMap = resolvedPhotoCounts,
                     incomingOffers = fetchedOffers,
                     codOrders = fetchedOrders,
                     headerInfo = SellerHeaderInfo(
@@ -111,6 +117,8 @@ class SellerViewModel(
                     isLoading = false,
                     listings = updatedListings,
                     listingPhotosMap = snapshot?.coverPhotoUrls ?: current.listingPhotosMap,
+                    listingChestWidthMap = snapshot?.chestWidthCmByListing ?: current.listingChestWidthMap,
+                    listingPhotoCountMap = snapshot?.photoCountByListing ?: current.listingPhotoCountMap,
                     headerInfo = current.headerInfo.copy(listingCount = updatedListings.size),
                     errorMessage = snapshotResult.exceptionOrNull()?.message,
                 )
@@ -516,6 +524,8 @@ class SellerViewModel(
         }
     }
 
+    fun getCachedPhotoBytes(role: PhotoRole): ByteArray? = pendingPhotoBytes[role]
+
     fun clearPhotoSlot(role: PhotoRole) {
         pendingPhotoBytes.remove(role)
         _uiState.update { current ->
@@ -600,11 +610,16 @@ class SellerViewModel(
             repository.upsertListing(formToSubmit, publish = true)
                 .onSuccess { saved ->
                     pendingPhotoBytes.clear()
+                    val publishMsg = if (saved.moderationStatus.equals("approved", ignoreCase = true)) {
+                        "Listing sudah tayang di katalog."
+                    } else {
+                        "Listing berhasil diterbitkan dan menunggu tinjauan."
+                    }
                     applySavedListingToState(
                         saved = saved,
                         submittedForm = formToSubmit,
                         targetTab = SellerTabFilter.TERSEDIA,
-                        message = "Listing diterbitkan dan masuk antrean moderasi.",
+                        message = publishMsg,
                     )
                     onSuccess()
                 }
@@ -640,9 +655,19 @@ class SellerViewModel(
             } else {
                 current.listingPhotosMap
             }
+            val updatedChestMap = submittedForm.chestWidthCm.toDoubleOrNull()?.takeIf { it > 0.0 }?.let {
+                current.listingChestWidthMap + (saved.listingId to it)
+            } ?: current.listingChestWidthMap
+            val updatedCountMap = if (submittedForm.uploadedPhotoCount > 0) {
+                current.listingPhotoCountMap + (saved.listingId to submittedForm.uploadedPhotoCount)
+            } else {
+                current.listingPhotoCountMap
+            }
             current.copy(
                 listings = updatedListings,
                 listingPhotosMap = updatedPhotosMap,
+                listingChestWidthMap = updatedChestMap,
+                listingPhotoCountMap = updatedCountMap,
                 selectedTab = targetTab,
                 headerInfo = current.headerInfo.copy(listingCount = updatedListings.size),
                 formState = SellerListingFormState(listingId = UUID.randomUUID().toString()),

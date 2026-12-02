@@ -2,7 +2,6 @@ package id.ac.ub.preluv.feature.seller
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,16 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,25 +30,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import id.ac.ub.preluv.core.common.formatRupiah
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.CodStatus
+import id.ac.ub.preluv.core.session.PreLuvLanguage
 import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
+import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.components.PreLuvStatusPill
 import id.ac.ub.preluv.ui.components.PreLuvStatusTone
 import id.ac.ub.preluv.ui.theme.PreLuvColors
-import id.ac.ub.preluv.ui.theme.PreLuvRadius
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
 
-/**
- * Halaman **Kelola Pesanan** untuk Seller yang terhubung langsung ke tabel `cod_agreements` di Supabase.
- */
 @Composable
 fun SellerOrdersScreen(
     onBack: () -> Unit,
@@ -61,6 +55,8 @@ fun SellerOrdersScreen(
     onViewOffers: () -> Unit = {},
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
+    val isEn = strings.language == PreLuvLanguage.EN
     val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
@@ -70,58 +66,30 @@ fun SellerOrdersScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(innerPadding)
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Header: Tombol Back Bundar + Judul Tengah
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = colors.surface,
-                    border = BorderStroke(1.dp, colors.borderSubtle),
-                    modifier = Modifier
-                        .size(40.dp)
-                        .align(Alignment.CenterStart)
-                        .clickable { onBack() },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = colors.textPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Kelola Pesanan",
-                    style = PreLuvTypography.ScreenTitle.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                    ),
-                    color = colors.textPrimary,
-                )
-            }
+            SellerTopHeader(
+                title = strings.sellerOrders,
+                onBack = onBack,
+            )
 
             uiState.actionMessage?.let { msg ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFE7F5EE),
-                    border = BorderStroke(1.dp, Color(0xFF9CD3B8)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.actionSelected,
+                    border = BorderStroke(1.dp, colors.actionPrimary.copy(alpha = 0.35f)),
                 ) {
                     Text(
                         text = msg,
                         style = PreLuvTypography.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                        color = Color(0xFF0E6B50),
+                        color = colors.actionSelectedFg,
                         modifier = Modifier.padding(12.dp),
                     )
                 }
@@ -130,14 +98,14 @@ fun SellerOrdersScreen(
             uiState.errorMessage?.let { err ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFFDECEC),
-                    border = BorderStroke(1.dp, Color(0xFFEFA5A5)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.statusErrorBg,
+                    border = BorderStroke(1.dp, colors.statusErrorFg.copy(alpha = 0.35f)),
                 ) {
                     Text(
                         text = err,
                         style = PreLuvTypography.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                        color = Color(0xFFB32626),
+                        color = colors.statusErrorFg,
                         modifier = Modifier.padding(12.dp),
                     )
                 }
@@ -150,7 +118,7 @@ fun SellerOrdersScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = Color(0xFF0E6B50))
+                    CircularProgressIndicator(color = colors.actionPrimary)
                 }
             } else if (uiState.codOrders.isEmpty()) {
                 Box(
@@ -161,7 +129,7 @@ fun SellerOrdersScreen(
                 ) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = colors.surface,
                         border = BorderStroke(1.dp, colors.borderSubtle),
                     ) {
@@ -171,17 +139,21 @@ fun SellerOrdersScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                text = "Belum Ada Pesanan COD Aktif",
+                                text = if (isEn) "No Active COD Orders" else "Belum Ada Pesanan COD Aktif",
                                 style = PreLuvTypography.SectionTitle.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary,
                             )
                             Text(
-                                text = "Setelah kamu menerima tawaran COD dari pembeli, rincian pertemuan akan tampil di sini dan barang terkunci otomatis.",
+                                text = if (isEn) {
+                                    "Once you accept a buyer's COD offer, meetup details appear here and the item locks automatically."
+                                } else {
+                                    "Setelah menerima tawaran COD dari pembeli, detail pertemuan tampil di sini dan barang otomatis terkunci."
+                                },
                                 style = PreLuvTypography.Caption.copy(fontSize = 13.sp),
                                 color = colors.textSecondary,
                             )
                             PreLuvButton(
-                                text = "Lihat Tawaran Masuk",
+                                text = if (isEn) "View Incoming Offers" else "Lihat Tawaran Masuk",
                                 onClick = onViewOffers,
                                 variant = PreLuvButtonVariant.Primary,
                                 fillMaxWidth = true,
@@ -204,6 +176,7 @@ fun SellerOrdersScreen(
                         SellerOrderCard(
                             order = order,
                             isSubmitting = uiState.isSubmittingAction,
+                            isEn = isEn,
                             onCompleteCod = { viewModel.completeCodOrder(order.agreementId) },
                             onViewOffers = onViewOffers,
                         )
@@ -218,10 +191,12 @@ fun SellerOrdersScreen(
 private fun SellerOrderCard(
     order: SellerOrderItem,
     isSubmitting: Boolean,
+    isEn: Boolean,
     onCompleteCod: () -> Unit,
     onViewOffers: () -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
     val codStatus = CodStatus.fromDb(order.status)
     val isActiveCod = codStatus == CodStatus.ACTIVE || codStatus == CodStatus.OVERDUE
     val statusTone = when (codStatus) {
@@ -231,10 +206,9 @@ private fun SellerOrderCard(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Kartu Produk Pesanan
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(18.dp),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.borderSubtle),
         ) {
@@ -249,7 +223,7 @@ private fun SellerOrderCard(
                     modifier = Modifier
                         .size(72.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF9C785B)),
+                        .background(colors.stage),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (!order.coverPhotoUrl.isNullOrBlank()) {
@@ -263,7 +237,7 @@ private fun SellerOrderCard(
                         Text(
                             text = order.productTitle.take(2).uppercase(),
                             style = PreLuvTypography.Body.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
+                            color = colors.textSecondary,
                         )
                     }
                 }
@@ -280,31 +254,29 @@ private fun SellerOrderCard(
                     Text(
                         text = formatRupiah(order.agreedPriceIdr),
                         style = PreLuvTypography.Body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                        color = Color(0xFF0E6B50),
+                        color = colors.actionPrimary,
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SmallMetaChip(text = order.productDistrictLabel)
-                        SmallMetaChip(text = "COD ${order.buyerName}")
-                    }
+                    SellerInlineMetaText(
+                        parts = listOf(
+                            order.productDistrictLabel,
+                            "COD ${order.buyerName}",
+                        ),
+                    )
                 }
 
                 PreLuvStatusPill(
-                    text = if (isActiveCod) "Dipesan" else codStatus.labelId,
+                    text = if (isActiveCod) strings.listingReserved else codStatus.labelId,
                     tone = statusTone,
                 )
             }
         }
 
         if (isActiveCod) {
-            // Banner Peringatan Kuning (SELL-3 Lock)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFFFF8E6),
-                border = BorderStroke(1.dp, Color(0xFFF3D078)),
+                shape = RoundedCornerShape(14.dp),
+                color = colors.statusReservedBg,
+                border = BorderStroke(1.dp, colors.statusReservedFg.copy(alpha = 0.35f)),
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -312,62 +284,77 @@ private fun SellerOrderCard(
                     verticalAlignment = Alignment.Top,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Lock,
+                        imageVector = PreLuvHairlineIcons.Lock,
                         contentDescription = null,
-                        tint = Color(0xFF9A6700),
+                        tint = colors.statusReservedFg,
                         modifier = Modifier
                             .padding(top = 2.dp)
                             .size(18.dp),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Terkunci Selama COD Aktif",
+                            text = if (isEn) "Locked During Active COD" else "Terkunci Selama COD Aktif",
                             style = PreLuvTypography.Body.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                            color = Color(0xFF7A5200),
+                            color = colors.statusReservedFg,
                         )
                         Text(
-                            text = "Harga, ukuran, kondisi, dan arsip tidak dapat diubah selama kesepakatan COD berlangsung.",
+                            text = if (isEn) {
+                                "Price, sizing, condition, and archiving cannot be changed while COD is active."
+                            } else {
+                                "Harga, ukuran, kondisi, dan arsip tidak dapat diubah selama kesepakatan COD berlangsung."
+                            },
                             style = PreLuvTypography.Caption.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                            color = Color(0xFF8A6010),
+                            color = colors.textPrimary,
                         )
                     }
                 }
             }
         }
 
-        // Row Detail Item
-        DetailAttributeRow(label = "Harga Sepakat", value = formatRupiah(order.agreedPriceIdr))
-        DetailAttributeRow(label = "Ukuran", value = "Label ${order.productSizeLabel}")
-        DetailAttributeRow(label = "Kondisi", value = order.productConditionLabel)
+        DetailAttributeRow(
+            label = if (isEn) "Agreed Price" else "Harga Sepakat",
+            value = formatRupiah(order.agreedPriceIdr),
+        )
+        DetailAttributeRow(
+            label = if (isEn) "Size" else "Ukuran",
+            value = "Label ${order.productSizeLabel}",
+        )
+        DetailAttributeRow(
+            label = if (isEn) "Condition" else "Kondisi",
+            value = order.productConditionLabel,
+        )
 
-        // Kartu Jadwal COD
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(18.dp),
             color = colors.surface,
-            border = BorderStroke(1.5.dp, Color(0xFF0E6B50)),
+            border = BorderStroke(1.5.dp, colors.actionPrimary),
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Jadwal COD dengan ${order.buyerName}",
+                    text = if (isEn) {
+                        "COD Schedule with ${order.buyerName}"
+                    } else {
+                        "Jadwal COD dengan ${order.buyerName}"
+                    },
                     style = PreLuvTypography.SectionTitle.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
                     color = colors.textPrimary,
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SmallMetaChip(text = order.meetingAt)
-                    SmallMetaChip(text = order.meetingPlace)
-                }
+                SellerInlineMetaText(
+                    parts = listOf(order.meetingAt, order.meetingPlace),
+                )
 
                 if (isActiveCod) {
                     PreLuvButton(
-                        text = if (isSubmitting) "Memproses..." else "Tandai COD Selesai",
+                        text = if (isSubmitting) {
+                            if (isEn) "Processing..." else "Memproses..."
+                        } else {
+                            if (isEn) "Mark COD Completed" else "Tandai COD Selesai"
+                        },
                         onClick = onCompleteCod,
                         enabled = !isSubmitting,
                         variant = PreLuvButtonVariant.Primary,
@@ -376,7 +363,7 @@ private fun SellerOrderCard(
                 }
 
                 PreLuvButton(
-                    text = "Lihat Tawaran Masuk",
+                    text = if (isEn) "View Incoming Offers" else "Lihat Tawaran Masuk",
                     onClick = onViewOffers,
                     variant = PreLuvButtonVariant.Outline,
                     fillMaxWidth = true,
@@ -386,7 +373,7 @@ private fun SellerOrderCard(
 
         if (isActiveCod) {
             PreLuvButton(
-                text = "Arsipkan Diblokir Saat Dipesan",
+                text = if (isEn) "Archiving Disabled While Reserved" else "Arsip Diblokir Saat Dipesan",
                 onClick = {},
                 enabled = false,
                 variant = PreLuvButtonVariant.Outline,
@@ -422,27 +409,5 @@ private fun DetailAttributeRow(
             )
         }
         HorizontalDivider(color = colors.borderSubtle, thickness = 0.8.dp)
-    }
-}
-
-@Composable
-private fun SmallMetaChip(text: String) {
-    Surface(
-        shape = RoundedCornerShape(PreLuvRadius.Pill),
-        color = Color(0xFFE9EEF2),
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = text,
-                style = PreLuvTypography.Caption.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = Color(0xFF4C5D6A),
-            )
-        }
     }
 }

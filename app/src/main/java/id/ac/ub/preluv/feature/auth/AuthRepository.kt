@@ -8,6 +8,7 @@ import id.ac.ub.preluv.core.model.ProductDto
 import id.ac.ub.preluv.core.model.UserRole
 import id.ac.ub.preluv.core.session.AuthSessionProvider
 import id.ac.ub.preluv.core.session.AuthSessionState
+import id.ac.ub.preluv.core.session.UserPreferredMode
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
@@ -18,9 +19,12 @@ import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-enum class RecoveryRequestMode(val label: String) {
-    RESEND_VERIFICATION("Verifikasi Email"),
-    PASSWORD_RESET("Reset Kata Sandi"),
+enum class RecoveryRequestMode(val labelId: String, val labelEn: String) {
+    RESEND_VERIFICATION("Verifikasi Email", "Email Verification"),
+    PASSWORD_RESET("Atur Ulang Sandi", "Reset Password");
+
+    val label: String
+        get() = labelId
 }
 
 data class SignUpOutcome(
@@ -51,6 +55,9 @@ data class PendingListingPreview(
 interface AuthRepository {
     val isSupabaseConfigured: Boolean
 
+    val googleWebClientId: String
+        get() = ""
+
     suspend fun signInWithEmail(email: String, password: String): Result<AuthSessionState>
 
     suspend fun signUpWithEmail(
@@ -59,7 +66,10 @@ interface AuthRepository {
         password: String,
     ): Result<SignUpOutcome>
 
-    suspend fun signInWithGoogle(idToken: String? = null): Result<GoogleAuthOutcome>
+    suspend fun signInWithGoogle(
+        idToken: String? = null,
+        nonce: String? = null,
+    ): Result<GoogleAuthOutcome>
 
     suspend fun sendRecoveryLink(
         email: String,
@@ -67,6 +77,9 @@ interface AuthRepository {
     ): Result<String>
 
     suspend fun updateHomeDistrict(district: DistrictOption): Result<AuthSessionState>
+
+    suspend fun updatePreferredMode(mode: UserPreferredMode): Result<AuthSessionState> =
+        Result.success(AuthSessionState(preferredMode = mode.code))
 
     suspend fun verifyPendingListingAvailability(listingId: String): Result<PendingListingPreview>
 
@@ -76,8 +89,8 @@ interface AuthRepository {
 }
 
 /**
- * Auth & Profile repository backed by Supabase Auth + Postgrest with safe offline/unconfigured
- * fallback when local.properties lacks Supabase credentials.
+ * Auth and Profile repository backed by Supabase Auth + Postgrest with safe offline fallback
+ * when local.properties lacks Supabase credentials.
  */
 class SupabaseAuthRepository(
     private val config: SupabaseConfig = SupabaseConfig(),
@@ -88,6 +101,9 @@ class SupabaseAuthRepository(
     override val isSupabaseConfigured: Boolean
         get() = config.isConfigured
 
+    override val googleWebClientId: String
+        get() = config.googleWebClientId
+
     override suspend fun signInWithEmail(
         email: String,
         password: String,
@@ -95,6 +111,8 @@ class SupabaseAuthRepository(
         val cleanEmail = email.trim()
         val client = clientProvider()
         if (client == null) {
+            val userId = "offline-${cleanEmail.lowercase().hashCode()}"
+            val sameUser = sessionProvider.sessionState.value.userId == userId
             val displayName = cleanEmail.substringBefore("@").ifBlank { "Pengguna PreLuv" }
                 .replaceFirstChar { it.uppercase() }
             sessionProvider.updateLocalProfile(
@@ -104,9 +122,10 @@ class SupabaseAuthRepository(
             return@runCatching sessionProvider.sessionState.value.copy(
                 isAuthenticated = true,
                 isGuest = false,
-                userId = "offline-${cleanEmail.hashCode()}",
+                userId = userId,
                 email = cleanEmail,
                 displayName = displayName,
+                homeDistrictCode = if (sameUser) sessionProvider.sessionState.value.homeDistrictCode else null,
                 emailVerified = true,
             )
         }
@@ -134,11 +153,12 @@ class SupabaseAuthRepository(
             val current = sessionProvider.sessionState.value.copy(
                 email = cleanEmail,
                 displayName = cleanName,
+                homeDistrictCode = null,
             )
             return@runCatching SignUpOutcome(
                 confirmationSent = true,
                 session = current,
-                message = "Tautan verifikasi dikirim ke $cleanEmail (mode lokal tanpa Supabase).",
+                message = "Link verifikasi dikirim ke $cleanEmail (mode lokal).",
             )
         }
 
@@ -158,14 +178,15 @@ class SupabaseAuthRepository(
             sessionProvider.sessionState.value.copy(
                 email = cleanEmail,
                 displayName = cleanName,
+                homeDistrictCode = null,
                 emailVerified = false,
             )
         }
 
         val message = if (hasActiveSession) {
-            "Akun berhasil dibuat dan langsung masuk."
+            "Akun berhasil dibuat."
         } else {
-            "Tautan verifikasi dikirim ke $cleanEmail. Silakan cek kotak masuk email kamu."
+            "Link verifikasi sudah dikirim ke $cleanEmail. Cek kotak masuk email kamu."
         }
         SignUpOutcome(
             confirmationSent = !hasActiveSession,
@@ -174,22 +195,27 @@ class SupabaseAuthRepository(
         )
     }
 
-    override suspend fun signInWithGoogle(idToken: String?): Result<GoogleAuthOutcome> = runCatching {
+    override suspend fun signInWithGoogle(
+        idToken: String?,
+        nonce: String?,
+    ): Result<GoogleAuthOutcome> = runCatching {
         val client = clientProvider()
         if (client == null) {
-            val offlineState = sessionProvider.sessionState.value.copy(
+            val offlineState = AuthSessionState(
                 isAuthenticated = true,
                 isGuest = false,
                 userId = "offline-google-user",
                 email = "mahasiswa.ub@student.ac.id",
                 displayName = "Pengguna Google",
+                homeDistrictCode = null,
                 emailVerified = true,
+                pendingAction = sessionProvider.sessionState.value.pendingAction,
             )
             sessionProvider.updateLocalProfile(displayName = offlineState.displayName)
             return@runCatching GoogleAuthOutcome(
                 launchedOAuth = false,
                 session = offlineState,
-                message = "Masuk Google lokal aktif karena Supabase belum dikonfigurasi.",
+                message = "Masuk Google lokal aktif.",
             )
         }
 
@@ -197,33 +223,23 @@ class SupabaseAuthRepository(
             client.auth.signInWith(IDToken) {
                 this.idToken = idToken
                 this.provider = Google
+                if (!nonce.isNullOrBlank()) {
+                    this.nonce = nonce
+                }
             }
             val refreshed = sessionProvider.refreshSession().getOrThrow()
             return@runCatching GoogleAuthOutcome(
                 launchedOAuth = false,
                 session = refreshed,
-                message = "Berhasil masuk dengan akun Google.",
+                message = "Berhasil masuk dengan Google.",
             )
         }
 
-        val signInResult = runCatching {
-            client.auth.signInWith(Google, redirectUrl = AUTH_REDIRECT_URL)
-        }
-        if (signInResult.isSuccess) {
-            val refreshed = sessionProvider.refreshSession().getOrNull()
-            return@runCatching GoogleAuthOutcome(
-                launchedOAuth = true,
-                session = refreshed,
-                oAuthUrl = null,
-                message = "Mengalihkan ke masuk Google.",
-            )
-        }
-
-        val fallbackUrl = client.auth.getOAuthUrl(Google, redirectUrl = AUTH_REDIRECT_URL)
+        val oAuthUrl = client.auth.getOAuthUrl(Google, redirectUrl = AUTH_REDIRECT_URL)
         GoogleAuthOutcome(
             launchedOAuth = true,
-            oAuthUrl = fallbackUrl,
-            message = "Lanjutkan masuk Google di browser.",
+            oAuthUrl = oAuthUrl,
+            message = "Pilih akun Google di jendela masuk.",
         )
     }
 
@@ -236,9 +252,9 @@ class SupabaseAuthRepository(
         if (client == null) {
             return@runCatching when (mode) {
                 RecoveryRequestMode.RESEND_VERIFICATION ->
-                    "Tautan verifikasi baru disiapkan untuk $cleanEmail (mode lokal)."
+                    "Link verifikasi baru disiapkan untuk $cleanEmail (mode lokal)."
                 RecoveryRequestMode.PASSWORD_RESET ->
-                    "Tautan reset kata sandi disiapkan untuk $cleanEmail (mode lokal)."
+                    "Link atur ulang sandi disiapkan untuk $cleanEmail (mode lokal)."
             }
         }
 
@@ -248,14 +264,14 @@ class SupabaseAuthRepository(
                     type = OtpType.Email.SIGNUP,
                     email = cleanEmail,
                 )
-                "Tautan verifikasi baru dikirim ke $cleanEmail."
+                "Link verifikasi baru dikirim ke $cleanEmail."
             }
             RecoveryRequestMode.PASSWORD_RESET -> {
                 client.auth.resetPasswordForEmail(
                     email = cleanEmail,
                     redirectUrl = AUTH_REDIRECT_URL,
                 )
-                "Tautan atur ulang sandi dikirim ke $cleanEmail."
+                "Link atur ulang sandi dikirim ke $cleanEmail."
             }
         }
     }
@@ -277,6 +293,28 @@ class SupabaseAuthRepository(
             }
             sessionProvider.updateLocalProfile(homeDistrictCode = district.code)
             sessionProvider.sessionState.value.copy(homeDistrictCode = district.code)
+        }
+
+    override suspend fun updatePreferredMode(mode: UserPreferredMode): Result<AuthSessionState> =
+        runCatching {
+            val client = clientProvider()
+            val userId = client?.auth?.currentUserOrNull()?.id
+            if (client != null && userId != null) {
+                // Best-effort remote save so older schemas without preferred_mode still succeed cleanly.
+                runCatching {
+                    client.from("profiles").update(
+                        {
+                            set("preferred_mode", mode.code)
+                        },
+                    ) {
+                        filter {
+                            eq("user_id", userId)
+                        }
+                    }
+                }
+            }
+            sessionProvider.updatePreferredMode(mode.code)
+            sessionProvider.sessionState.value.copy(preferredMode = mode.code)
         }
 
     override suspend fun verifyPendingListingAvailability(listingId: String): Result<PendingListingPreview> =

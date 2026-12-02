@@ -205,6 +205,44 @@ class AdminModuleTest {
         assertNull(viewModel.uiState.value.blocks.firstOrNull { it.block.blockedId == "user-agus" })
     }
 
+    @Test
+    fun manageProfileUpdatesSessionAndSignOutInvokesOnboardingRedirectCallback() = runTest(testDispatcher) {
+        val sessionProvider = FakeAuthSessionProvider(adminSession())
+        val spyDataSource = SpyAdminDataSource()
+        val repository = DefaultAdminRepository(sessionProvider, spyDataSource)
+        val viewModel = AdminViewModel(repository, sessionProvider)
+        advanceUntilIdle()
+
+        viewModel.openManageProfileSheet()
+        viewModel.updateManageProfileForm(displayName = "   ")
+        viewModel.saveManageProfile()
+        val invalidSheet = viewModel.uiState.value.overlay as? AdminOverlayState.ManageProfileSheet
+        assertNotNull(invalidSheet?.validationError)
+
+        viewModel.updateManageProfileForm(
+            displayName = "Kevin Malang",
+            districtCode = DistrictOption.BLIMBING.code,
+        )
+        viewModel.saveManageProfile()
+        advanceUntilIdle()
+
+        assertEquals(AdminOverlayState.None, viewModel.uiState.value.overlay)
+        assertEquals("Kevin Malang", viewModel.uiState.value.currentDisplayName)
+        assertEquals(DistrictOption.BLIMBING.code, viewModel.uiState.value.currentDistrictCode)
+        assertEquals("Kevin Malang", sessionProvider.sessionState.value.displayName)
+        assertEquals(DistrictOption.BLIMBING.code, sessionProvider.sessionState.value.homeDistrictCode)
+
+        var redirectedToOnboarding = false
+        viewModel.openSignOutConfirmDialog()
+        assertEquals(AdminOverlayState.SignOutConfirm, viewModel.uiState.value.overlay)
+        viewModel.signOut { redirectedToOnboarding = true }
+        advanceUntilIdle()
+
+        assertTrue(redirectedToOnboarding)
+        assertTrue(sessionProvider.signOutCalled)
+        assertEquals(AdminOverlayState.None, viewModel.uiState.value.overlay)
+    }
+
     private fun adminSession() = AuthSessionState(
         isAuthenticated = true,
         isGuest = false,
@@ -248,7 +286,13 @@ private class FakeAuthSessionProvider(
         return current
     }
 
-    override suspend fun signOut(): Result<Unit> = Result.success(Unit)
+    var signOutCalled: Boolean = false
+
+    override suspend fun signOut(): Result<Unit> {
+        signOutCalled = true
+        _state.value = AuthSessionState(isAuthenticated = false, isGuest = true)
+        return Result.success(Unit)
+    }
 }
 
 private class SpyAdminDataSource(

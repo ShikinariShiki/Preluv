@@ -1,5 +1,7 @@
 package id.ac.ub.preluv.feature.auth.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,15 +26,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Handshake
-import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,28 +43,53 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.ac.ub.preluv.ui.components.PreLuvButton
-import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
+import id.ac.ub.preluv.core.session.PreLuvLanguage
+import id.ac.ub.preluv.feature.auth.AuthUiState
+import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.components.PreLuvSquircleMark
 import id.ac.ub.preluv.ui.theme.PreLuvColors
-import id.ac.ub.preluv.ui.theme.PreLuvRadius
 import id.ac.ub.preluv.ui.theme.PreLuvSpacing
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
 import kotlinx.coroutines.launch
 
 /**
- * Page 03 Row 1: ONB-1 Temukan Gaya, ONB-2 Ukur Asli, ONB-3 Tawar & COD.
+ * 3-step Onboarding pager with manual swipe disabled (arrow-only fluid spring transitions).
+ * Step 3 directly presents the Pic 1 Create Account screen without an intermediate Mulai/Masuk gateway.
  */
 @Composable
 fun OnboardingPagerScreen(
-    currentPage: Int,
+    uiState: AuthUiState,
     onPageChanged: (Int) -> Unit,
     onSkipToExplore: () -> Unit,
-    onStartAuthGateway: () -> Unit,
+    onContinueWithGoogle: () -> Unit,
+    onFirstNameChange: (String) -> Unit,
+    onLastNameChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onSubmitSignUp: () -> Unit,
     onDirectLogin: () -> Unit,
+    onNavigateToRecovery: () -> Unit,
 ) {
-    val pagerState = rememberPagerState(initialPage = currentPage.coerceIn(0, 2), pageCount = { 3 })
+    val pagerState = rememberPagerState(
+        initialPage = uiState.onboardingPage.coerceIn(0, 2),
+        pageCount = { 3 },
+    )
     val scope = rememberCoroutineScope()
+
+    val slideSpring = spring<Float>(
+        dampingRatio = 0.86f,
+        stiffness = 280f,
+    )
+
+    fun animateToStep(target: Int) {
+        scope.launch {
+            pagerState.animateScrollToPage(
+                page = target.coerceIn(0, 2),
+                animationSpec = slideSpring,
+            )
+        }
+    }
 
     LaunchedEffect(pagerState.currentPage) {
         onPageChanged(pagerState.currentPage)
@@ -73,24 +97,31 @@ fun OnboardingPagerScreen(
 
     HorizontalPager(
         state = pagerState,
+        userScrollEnabled = false,
         modifier = Modifier.fillMaxSize(),
     ) { page ->
         when (page) {
             0 -> OnbStepOneScreen(
                 onSkip = onSkipToExplore,
-                onNext = {
-                    scope.launch { pagerState.animateScrollToPage(1) }
-                },
+                onNext = { animateToStep(1) },
             )
             1 -> OnbStepTwoScreen(
                 onSkip = onSkipToExplore,
-                onNext = {
-                    scope.launch { pagerState.animateScrollToPage(2) }
-                },
+                onBack = { animateToStep(0) },
+                onNext = { animateToStep(2) },
             )
-            else -> OnbStepThreeScreen(
-                onStartNow = onStartAuthGateway,
-                onAlreadyHaveAccount = onDirectLogin,
+            else -> AuthCreateAccountScreen(
+                uiState = uiState,
+                onBackClick = { animateToStep(1) },
+                onSkipClick = onSkipToExplore,
+                onContinueWithGoogle = onContinueWithGoogle,
+                onFirstNameChange = onFirstNameChange,
+                onLastNameChange = onLastNameChange,
+                onEmailChange = onEmailChange,
+                onPasswordChange = onPasswordChange,
+                onSubmitSignUp = onSubmitSignUp,
+                onNavigateToLogin = onDirectLogin,
+                onNavigateToRecovery = onNavigateToRecovery,
             )
         }
     }
@@ -102,25 +133,23 @@ private fun OnbStepOneScreen(
     onNext: () -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
     val stageBrush = if (colors.isDark) {
-        Brush.verticalGradient(listOf(Color(0xFF07271D), Color(0xFF0E6B50)))
+        Brush.verticalGradient(listOf(Color(0xFF07241B), Color(0xFF0E5E46)))
     } else {
         Brush.verticalGradient(listOf(Color(0xFF0E6B50), Color(0xFF169B74)))
     }
 
     OnboardingArchedScaffold(
         stageBrush = stageBrush,
-        stepLabel = "Langkah 01",
-        headline = "Temukan Gaya Kampusmu",
-        subtitle = "Pakaian preloved pilihan mahasiswa Malang dalam kondisi terkurasi.",
+        stepCounter = "01 / 03",
+        headline = strings.onboardingTitle1,
+        subtitle = strings.onboardingBody1,
         activeDot = 0,
         topBar = {
             OnboardingTopBar(
                 brandColor = Color.White,
-                showSkip = true,
-                skipBg = Color(0x24FFFFFF),
-                skipBorder = Color(0x44FFFFFF),
-                skipFg = Color.White,
+                skipFg = Color.White.copy(alpha = 0.92f),
                 onSkip = onSkip,
             )
         },
@@ -128,41 +157,37 @@ private fun OnbStepOneScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(258.dp),
+                    .height(254.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(230.dp)
+                        .size(226.dp)
                         .clip(CircleShape)
                         .background(Color(0x18FFFFFF)),
                 )
-                // Left tilted corduroy card
                 CollageGarmentCard(
                     modifier = Modifier
                         .offset(x = (-82).dp, y = 12.dp)
                         .rotate(-8f)
-                        .size(width = 126.dp, height = 170.dp),
+                        .size(width = 124.dp, height = 166.dp),
                     stageColor = Color(0xFFF3E8D8),
                     accentColor = Color(0xFF8C5A3C),
                     fabricColor = Color(0xFFA47148),
                     collarColor = Color(0xFF6B3E26),
                 )
-                // Right tilted cardigan card
                 CollageGarmentCard(
                     modifier = Modifier
                         .offset(x = 82.dp, y = 12.dp)
                         .rotate(8f)
-                        .size(width = 126.dp, height = 170.dp),
+                        .size(width = 124.dp, height = 166.dp),
                     stageColor = Color(0xFFF2EFE9),
                     accentColor = Color(0xFF9E8A6E),
                     fabricColor = Color(0xFFD6C7B2),
                     collarColor = Color(0xFF8C775C),
                 )
-                // Center hero flanel card
                 Box(
-                    modifier = Modifier
-                        .size(width = 160.dp, height = 218.dp),
+                    modifier = Modifier.size(width = 158.dp, height = 214.dp),
                 ) {
                     CollageGarmentCard(
                         modifier = Modifier.fillMaxSize(),
@@ -175,21 +200,24 @@ private fun OnbStepOneScreen(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(10.dp),
-                        shape = RoundedCornerShape(PreLuvRadius.Pill),
+                        shape = RoundedCornerShape(6.dp),
                         color = Color(0xDD111315),
                     ) {
                         Text(
                             text = "Rp45.000",
                             style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
                             color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
                 }
             }
         },
         bottomActions = {
-            OnboardingArrowNextButton(onClick = onNext)
+            OnboardingNavigationRow(
+                onBack = null,
+                onNext = onNext,
+            )
         },
     )
 }
@@ -197,28 +225,29 @@ private fun OnbStepOneScreen(
 @Composable
 private fun OnbStepTwoScreen(
     onSkip: () -> Unit,
+    onBack: () -> Unit,
     onNext: () -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
+    val isEnglish = strings.language == PreLuvLanguage.EN
+
     val stageBrush = if (colors.isDark) {
-        Brush.verticalGradient(listOf(Color(0xFF0B2D22), Color(0xFF144838)))
+        Brush.verticalGradient(listOf(Color(0xFF0B2A20), Color(0xFF144636)))
     } else {
-        Brush.verticalGradient(listOf(Color(0xFFBEEAD9), Color(0xFFEAF8F2)))
+        Brush.verticalGradient(listOf(Color(0xFFC8EEDF), Color(0xFFEDF8F3)))
     }
 
     OnboardingArchedScaffold(
         stageBrush = stageBrush,
-        stepLabel = "Langkah 02",
-        headline = "Ukuran Asli, Tanpa Tebak",
-        subtitle = "Cek ukuran sentimeter datar dan foto sudut cacat sebelum menawar.",
+        stepCounter = "02 / 03",
+        headline = strings.onboardingTitle2,
+        subtitle = strings.onboardingBody2,
         activeDot = 1,
         topBar = {
             OnboardingTopBar(
                 brandColor = colors.textPrimary,
-                showSkip = true,
-                skipBg = colors.surface,
-                skipBorder = colors.borderSubtle,
-                skipFg = colors.textPrimary,
+                skipFg = colors.textSecondary,
                 onSkip = onSkip,
             )
         },
@@ -226,184 +255,76 @@ private fun OnbStepTwoScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(258.dp),
+                    .height(254.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 CollageGarmentCard(
                     modifier = Modifier
                         .rotate(-3f)
-                        .size(width = 186.dp, height = 224.dp),
+                        .size(width = 182.dp, height = 220.dp),
                     stageColor = Color(0xFFE7F2EE),
                     accentColor = Color(0xFF0E6B50),
                     fabricColor = Color(0xFF2D6A4F),
                     collarColor = Color(0xFF1B4332),
                 )
 
-                // Floating chip: Lebar Dada 52 cm
+                // Architectural 6dp measurement specs (zero pill slop)
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .offset(x = 8.dp, y = 32.dp)
-                        .rotate(-6f),
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
+                        .offset(x = 12.dp, y = 30.dp)
+                        .rotate(-4f),
+                    shape = RoundedCornerShape(6.dp),
                     color = colors.actionPrimary,
-                    shadowElevation = 6.dp,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Straighten,
-                            contentDescription = null,
-                            tint = colors.actionPrimaryFg,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = "Lebar Dada 52 cm",
-                            style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
-                            color = colors.actionPrimaryFg,
-                        )
-                    }
+                    Text(
+                        text = if (isEnglish) "Chest 52 cm" else "Lebar Dada 52 cm",
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.actionPrimaryFg,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
                 }
 
-                // Floating chip: Panjang 69 cm
                 Surface(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .offset(x = (-6).dp, y = (-6).dp)
-                        .rotate(5f),
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
+                        .offset(x = (-10).dp, y = (-6).dp)
+                        .rotate(3f),
+                    shape = RoundedCornerShape(6.dp),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.borderSubtle),
-                    shadowElevation = 6.dp,
                 ) {
                     Text(
-                        text = "Panjang 69 cm",
-                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
+                        text = if (isEnglish) "Length 69 cm" else "Panjang 69 cm",
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
 
-                // Floating chip: Info Cacat Terbuka
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .offset(x = 12.dp, y = (-20).dp)
-                        .rotate(3f),
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
+                        .offset(x = 16.dp, y = (-20).dp)
+                        .rotate(2f),
+                    shape = RoundedCornerShape(6.dp),
                     color = colors.statusReservedBg,
-                    shadowElevation = 4.dp,
+                    border = BorderStroke(1.dp, colors.statusReservedFg.copy(alpha = 0.25f)),
                 ) {
                     Text(
-                        text = "Info Cacat Terbuka",
-                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
+                        text = if (isEnglish) "Honest wear notes" else "Info kondisi jujur",
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.statusReservedFg,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
             }
         },
         bottomActions = {
-            OnboardingArrowNextButton(onClick = onNext)
-        },
-    )
-}
-
-@Composable
-private fun OnbStepThreeScreen(
-    onStartNow: () -> Unit,
-    onAlreadyHaveAccount: () -> Unit,
-) {
-    val colors = PreLuvColors.current
-    val stageBrush = Brush.verticalGradient(listOf(Color(0xFF09110E), Color(0xFF103D2F)))
-
-    OnboardingArchedScaffold(
-        stageBrush = stageBrush,
-        stepLabel = "Langkah 03",
-        headline = "Tawar & COD Dekat Kampus",
-        subtitle = "Ajukan harga lewat chat lalu cek fisik langsung di gerbang kampus.",
-        activeDot = 2,
-        topBar = {
-            OnboardingTopBar(
-                brandColor = Color.White,
-                showSkip = false,
-                skipBg = Color.Transparent,
-                skipBorder = Color.Transparent,
-                skipFg = Color.White,
-                onSkip = {},
+            OnboardingNavigationRow(
+                onBack = onBack,
+                onNext = onNext,
             )
-        },
-        stageContent = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(258.dp)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                DealStackPreviewCard(
-                    modifier = Modifier.rotate(-3f),
-                    brush = Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFFCD34D))),
-                    avatarLabel = "B",
-                    avatarBg = Color(0xFF78350F),
-                    subtitle = "Bella",
-                    subtitleColor = Color(0xFF451A03),
-                    title = "Tawar Rp40.000",
-                    titleColor = Color(0xFF111315),
-                    pillText = "Ajukan",
-                    pillBg = Color(0xFF111315),
-                    pillFg = Color.White,
-                )
-                DealStackPreviewCard(
-                    modifier = Modifier.rotate(2.5f),
-                    brush = Brush.horizontalGradient(listOf(Color(0xFFECEFF3), Color(0xFFFFFFFF))),
-                    avatarLabel = "R",
-                    avatarBg = Color(0xFF0E6B50),
-                    subtitle = "Rizqi",
-                    subtitleColor = Color(0xFF5B6470),
-                    title = "COD Gerbang UB",
-                    titleColor = Color(0xFF111315),
-                    pillText = "Diterima",
-                    pillBg = Color(0xFFE6F4EF),
-                    pillFg = Color(0xFF0B5842),
-                )
-                DealStackPreviewCard(
-                    modifier = Modifier.rotate(-1.8f),
-                    brush = Brush.horizontalGradient(listOf(Color(0xFF0E6B50), Color(0xFF16A377))),
-                    avatarLabel = null,
-                    avatarBg = Color(0x26FFFFFF),
-                    subtitle = "Aman di area kampus",
-                    subtitleColor = Color(0xFFD1FAE5),
-                    title = "Cek Fisik Langsung",
-                    titleColor = Color.White,
-                    pillText = "Deal",
-                    pillBg = Color.White,
-                    pillFg = Color(0xFF0B5842),
-                )
-            }
-        },
-        bottomActions = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                PreLuvButton(
-                    text = "Mulai Sekarang",
-                    onClick = onStartNow,
-                    variant = PreLuvButtonVariant.Primary,
-                    fillMaxWidth = true,
-                )
-                AuthClickableTextLink(
-                    text = "Sudah punya akun? Masuk",
-                    onClick = onAlreadyHaveAccount,
-                    color = colors.actionPrimary,
-                )
-            }
         },
     )
 }
@@ -411,7 +332,7 @@ private fun OnbStepThreeScreen(
 @Composable
 private fun OnboardingArchedScaffold(
     stageBrush: Brush,
-    stepLabel: String,
+    stepCounter: String,
     headline: String,
     subtitle: String,
     activeDot: Int,
@@ -450,7 +371,7 @@ private fun OnboardingArchedScaffold(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp),
+                shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
                 color = colors.surface,
             ) {
                 Column(
@@ -459,23 +380,20 @@ private fun OnboardingArchedScaffold(
                         .navigationBarsPadding()
                         .padding(start = 24.dp, end = 24.dp, top = 46.dp, bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(PreLuvRadius.Pill),
-                        color = colors.actionSelected,
-                    ) {
-                        Text(
-                            text = stepLabel,
-                            style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
-                            color = colors.actionSelectedFg,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        )
-                    }
+                    Text(
+                        text = stepCounter,
+                        style = PreLuvTypography.Caption.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.4.sp,
+                        ),
+                        color = colors.actionPrimary,
+                    )
 
                     Text(
                         text = headline,
-                        style = PreLuvTypography.Display.copy(fontSize = 27.sp, lineHeight = 33.sp),
+                        style = PreLuvTypography.Display.copy(fontSize = 26.sp, lineHeight = 32.sp),
                         color = colors.textPrimary,
                         textAlign = TextAlign.Center,
                     )
@@ -487,7 +405,7 @@ private fun OnboardingArchedScaffold(
                         textAlign = TextAlign.Center,
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -495,29 +413,34 @@ private fun OnboardingArchedScaffold(
                     ) {
                         repeat(3) { idx ->
                             val isSelected = idx == activeDot
+                            val barWidth by animateDpAsState(
+                                targetValue = if (isSelected) 24.dp else 7.dp,
+                                animationSpec = spring(dampingRatio = 0.8f, stiffness = 360f),
+                                label = "onboarding_dot_$idx",
+                            )
                             Box(
                                 modifier = Modifier
-                                    .width(if (isSelected) 24.dp else 8.dp)
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(PreLuvRadius.Pill))
+                                    .width(barWidth)
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(4.dp))
                                     .background(
                                         if (isSelected) colors.actionPrimary
-                                        else colors.borderControl.copy(alpha = 0.45f),
+                                        else colors.borderControl.copy(alpha = 0.35f),
                                     ),
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     bottomActions()
                 }
             }
 
             PreLuvSquircleMark(
-                size = 64.dp,
+                size = 62.dp,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (-32).dp),
+                    .offset(y = (-31).dp),
             )
         }
     }
@@ -526,12 +449,12 @@ private fun OnboardingArchedScaffold(
 @Composable
 private fun OnboardingTopBar(
     brandColor: Color,
-    showSkip: Boolean,
-    skipBg: Color,
-    skipBorder: Color,
     skipFg: Color,
     onSkip: () -> Unit,
 ) {
+    val strings = PreLuvStrings.current
+    val skipText = if (strings.language == PreLuvLanguage.EN) "Skip" else "Lewati"
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -540,54 +463,74 @@ private fun OnboardingTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(modifier = Modifier.width(72.dp))
+        Spacer(modifier = Modifier.width(64.dp))
         Text(
             text = "PreLuv",
             style = PreLuvTypography.SectionTitle.copy(fontWeight = FontWeight.Bold),
             color = brandColor,
         )
-        if (showSkip) {
-            Surface(
-                onClick = onSkip,
-                modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 36.dp),
-                shape = RoundedCornerShape(PreLuvRadius.Pill),
-                color = skipBg,
-                border = BorderStroke(1.dp, skipBorder),
-            ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Lewati",
-                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
-                        color = skipFg,
-                    )
-                }
-            }
-        } else {
-            Spacer(modifier = Modifier.width(72.dp))
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 64.dp, minHeight = 40.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onSkip)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Text(
+                text = skipText,
+                style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
+                color = skipFg,
+            )
         }
     }
 }
 
 @Composable
-private fun OnboardingArrowNextButton(onClick: () -> Unit) {
+private fun OnboardingNavigationRow(
+    onBack: (() -> Unit)?,
+    onNext: () -> Unit,
+) {
     val colors = PreLuvColors.current
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.size(width = 68.dp, height = 52.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = colors.actionPrimary,
-        shadowElevation = 6.dp,
+    val strings = PreLuvStrings.current
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                contentDescription = "Lanjut",
-                tint = colors.actionPrimaryFg,
-                modifier = Modifier.size(22.dp),
-            )
+        if (onBack != null) {
+            Surface(
+                onClick = onBack,
+                modifier = Modifier.size(width = 56.dp, height = 52.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = colors.stage,
+                border = BorderStroke(1.dp, colors.borderSubtle),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = PreLuvHairlineIcons.ArrowLeft,
+                        contentDescription = strings.back,
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        Surface(
+            onClick = onNext,
+            modifier = Modifier.size(width = 72.dp, height = 52.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = colors.actionPrimary,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = PreLuvHairlineIcons.ArrowRight,
+                    contentDescription = strings.next,
+                    tint = colors.actionPrimaryFg,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
         }
     }
 }
@@ -602,16 +545,16 @@ private fun CollageGarmentCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = Color.White,
         border = BorderStroke(2.dp, Color.White),
-        shadowElevation = 10.dp,
+        shadowElevation = 6.dp,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(5.dp)
-                .clip(RoundedCornerShape(15.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(stageColor),
             contentAlignment = Alignment.Center,
         ) {
@@ -621,83 +564,6 @@ private fun CollageGarmentCard(
                 collarColor = collarColor,
                 modifier = Modifier.padding(12.dp),
             )
-        }
-    }
-}
-
-@Composable
-private fun DealStackPreviewCard(
-    modifier: Modifier = Modifier,
-    brush: Brush,
-    avatarLabel: String?,
-    avatarBg: Color,
-    subtitle: String,
-    subtitleColor: Color,
-    title: String,
-    titleColor: Color,
-    pillText: String,
-    pillBg: Color,
-    pillFg: Color,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = Color.Transparent,
-        shadowElevation = 8.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(brush)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(avatarBg),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (avatarLabel != null) {
-                    Text(
-                        text = avatarLabel,
-                        style = PreLuvTypography.Control,
-                        color = Color.White,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Handshake,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = subtitle,
-                    style = PreLuvTypography.Caption,
-                    color = subtitleColor,
-                )
-                Text(
-                    text = title,
-                    style = PreLuvTypography.Control.copy(fontWeight = FontWeight.Bold),
-                    color = titleColor,
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(PreLuvRadius.Pill),
-                color = pillBg,
-            ) {
-                Text(
-                    text = pillText,
-                    style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
-                    color = pillFg,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                )
-            }
         }
     }
 }

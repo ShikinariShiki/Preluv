@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.ac.ub.preluv.core.model.DistrictOption
+import id.ac.ub.preluv.core.session.AppPreferences
 import id.ac.ub.preluv.core.session.AuthSessionProvider
+import id.ac.ub.preluv.core.session.UserPreferredMode
 import id.ac.ub.preluv.navigation.PreLuvRoutes
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,29 +23,42 @@ data class DistrictUiItem(
 )
 
 data class ProfileDistrictUiState(
+    val displayName: String? = null,
+    val savedDistrictFromProfile: DistrictOption? = null,
     val districts: List<DistrictUiItem> = ProfileViewModel.DEFAULT_MALANG_DISTRICTS,
     val selectedDistrict: DistrictOption = DistrictOption.LOWOKWARU,
+    val selectedMode: UserPreferredMode = UserPreferredMode.BOTH,
+    val isDetectingLocation: Boolean = false,
+    val locationStatusMessage: String? = null,
+    val locationStatusIsWarning: Boolean = false,
+    val locationDetectedDistrict: DistrictOption? = null,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
     val lastSavedDistrictCode: String? = null,
 )
 
 /**
- * Manages AUTH-3 Malang home district preference and profile-level session state.
+ * Manages post-login Account Setup: Buyer/Seller preference, Malang COD district selection,
+ * GPS auto-detection, and keeping or updating a returning account's saved area.
  */
 class ProfileViewModel(
     private val repository: AuthRepository,
     private val sessionProvider: AuthSessionProvider,
 ) : ViewModel() {
 
-    private val initialDistrict = DistrictOption.fromCode(
-        sessionProvider.sessionState.value.homeDistrictCode,
-    ) ?: DistrictOption.LOWOKWARU
+    private val currentSession = sessionProvider.sessionState.value
+    private val savedDistrict = DistrictOption.fromCode(currentSession.homeDistrictCode)
+    private val initialMode = currentSession.preferredMode
+        ?.let { UserPreferredMode.fromCode(it) }
+        ?: UserPreferredMode.BOTH
 
     private val _uiState = MutableStateFlow(
         ProfileDistrictUiState(
-            selectedDistrict = initialDistrict,
-            lastSavedDistrictCode = sessionProvider.sessionState.value.homeDistrictCode,
+            displayName = currentSession.displayName,
+            savedDistrictFromProfile = savedDistrict,
+            selectedDistrict = savedDistrict ?: DistrictOption.LOWOKWARU,
+            selectedMode = initialMode,
+            lastSavedDistrictCode = currentSession.homeDistrictCode,
         ),
     )
     val uiState: StateFlow<ProfileDistrictUiState> = _uiState.asStateFlow()
@@ -51,24 +66,135 @@ class ProfileViewModel(
     private val _events = MutableSharedFlow<AuthNavigationEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<AuthNavigationEvent> = _events.asSharedFlow()
 
-    fun selectDistrict(district: DistrictOption) {
-        _uiState.update {
-            it.copy(selectedDistrict = district, errorMessage = null)
+    init {
+        viewModelScope.launch {
+            sessionProvider.sessionState.collect { session ->
+                val profileDistrict = DistrictOption.fromCode(session.homeDistrictCode)
+                _uiState.update { state ->
+                    state.copy(
+                        displayName = session.displayName,
+                        savedDistrictFromProfile = profileDistrict,
+                        lastSavedDistrictCode = session.homeDistrictCode,
+                    )
+                }
+            }
         }
     }
 
-    fun saveDistrictAndStart() {
+    fun selectPreferredMode(mode: UserPreferredMode) {
+        _uiState.update {
+            it.copy(selectedMode = mode, errorMessage = null)
+        }
+    }
+
+    fun selectDistrict(district: DistrictOption) {
+        _uiState.update {
+            it.copy(
+                selectedDistrict = district,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun onLocationDetectionStarted() {
+        _uiState.update {
+            it.copy(
+                isDetectingLocation = true,
+                locationStatusMessage = null,
+                locationStatusIsWarning = false,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun onLocationDetectionCompleted(
+        result: Result<MalangDistrictDetectionResult>,
+        isEnglish: Boolean = false,
+    ) {
+        result.fold(
+            onSuccess = { detected ->
+                val message = when {
+                    detected.outsideMalangArea -> if (isEnglish) {
+                        "Your GPS is outside Kota Malang. Highlighted ${detected.district.label}, or pick your preferred area below."
+                    } else {
+                        "Lokasi GPS di luar Kota Malang. Area terdekat disetel ke ${detected.district.label}, atau pilih manual di bawah."
+                    }
+                    else -> if (isEnglish) {
+                        "Detected area: ${detected.district.label}"
+                    } else {
+                        "Lokasi terdeteksi: ${detected.district.label}"
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isDetectingLocation = false,
+                        selectedDistrict = detected.district,
+                        locationDetectedDistrict = detected.district,
+                        locationStatusMessage = message,
+                        locationStatusIsWarning = detected.outsideMalangArea,
+                    )
+                }
+            },
+            onFailure = { err ->
+                val fallbackMsg = if (isEnglish) {
+                    "Could not detect your location right now. Pick your Malang area manually below."
+                } else {
+                    err.message ?: "Lokasi belum terdeteksi. Pilih area Malang secara manual di bawah."
+                }
+                _uiState.update {
+                    it.copy(
+                        isDetectingLocation = false,
+                        locationStatusMessage = fallbackMsg,
+                        locationStatusIsWarning = true,
+                    )
+                }
+            },
+        )
+    }
+
+    fun onLocationPermissionDenied(isEnglish: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                isDetectingLocation = false,
+                locationStatusMessage = if (isEnglish) {
+                    "Location permission was not granted. You can pick your Malang area manually."
+                } else {
+                    "Izin lokasi tidak diaktifkan. Kamu tetap bisa pilih area Malang di bawah."
+                },
+                locationStatusIsWarning = true,
+            )
+        }
+    }
+
+    fun keepSavedDistrictAndContinue(appPreferences: AppPreferences? = null) {
+        val saved = _uiState.value.savedDistrictFromProfile
+        if (saved != null) {
+            _uiState.update { it.copy(selectedDistrict = saved) }
+        }
+        saveDistrictAndStart(appPreferences)
+    }
+
+    fun saveDistrictAndStart(appPreferences: AppPreferences? = null) {
         val chosen = _uiState.value.selectedDistrict
+        val chosenMode = _uiState.value.selectedMode
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null) }
             val result = repository.updateHomeDistrict(chosen)
             result.fold(
                 onSuccess = {
+                    repository.updatePreferredMode(chosenMode)
+                    appPreferences?.setPreferredMode(chosenMode)
                     _uiState.update {
                         it.copy(
                             isSaving = false,
+                            savedDistrictFromProfile = chosen,
                             lastSavedDistrictCode = chosen.code,
                         )
+                    }
+                    val defaultDestination = if (chosenMode == UserPreferredMode.SELLER) {
+                        PreLuvRoutes.SELLER_HOME
+                    } else {
+                        PreLuvRoutes.BUYER_HOME
                     }
                     val pending = sessionProvider.sessionState.value.pendingAction
                     if (pending?.listingId != null) {
@@ -77,7 +203,7 @@ class ProfileViewModel(
                             val consumed = sessionProvider.consumePendingAction()
                             _events.emit(
                                 AuthNavigationEvent.NavigateTo(
-                                    route = consumed?.targetRoute ?: PreLuvRoutes.BUYER_HOME,
+                                    route = consumed?.targetRoute ?: defaultDestination,
                                     popUpToRoute = PreLuvRoutes.ONBOARDING,
                                     inclusive = true,
                                 ),
@@ -89,7 +215,7 @@ class ProfileViewModel(
                         val consumed = sessionProvider.consumePendingAction()
                         _events.emit(
                             AuthNavigationEvent.NavigateTo(
-                                route = consumed?.targetRoute ?: PreLuvRoutes.BUYER_HOME,
+                                route = consumed?.targetRoute ?: defaultDestination,
                                 popUpToRoute = PreLuvRoutes.ONBOARDING,
                                 inclusive = true,
                             ),
@@ -118,23 +244,23 @@ class ProfileViewModel(
         val DEFAULT_MALANG_DISTRICTS: List<DistrictUiItem> = listOf(
             DistrictUiItem(
                 option = DistrictOption.LOWOKWARU,
-                areaSummary = "Area UB, Polinema, Jl. Soekarno-Hatta",
+                areaSummary = "UB, Polinema, Jl. Soekarno-Hatta",
             ),
             DistrictUiItem(
                 option = DistrictOption.KLOJEN,
-                areaSummary = "Area UM, Alun-Alun, Stasiun Kota",
+                areaSummary = "UM, Alun-Alun, Stasiun Kota",
             ),
             DistrictUiItem(
                 option = DistrictOption.SUKUN,
-                areaSummary = "Area Dieng, Bandungrejosari, Janti",
+                areaSummary = "Dieng, Bandungrejosari, Janti",
             ),
             DistrictUiItem(
                 option = DistrictOption.BLIMBING,
-                areaSummary = "Area Suhat Timur, Arjosari, Borobudur",
+                areaSummary = "Suhat Timur, Arjosari, Borobudur",
             ),
             DistrictUiItem(
                 option = DistrictOption.KEDUNGKANDANG,
-                areaSummary = "Area Sawojajar, Madyopuro, Buring",
+                areaSummary = "Sawojajar, Madyopuro, Buring",
             ),
         )
 

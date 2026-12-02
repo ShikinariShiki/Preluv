@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import id.ac.ub.preluv.core.i18n.LocalPreLuvStrings
 import id.ac.ub.preluv.ui.theme.PreLuvColors
 import id.ac.ub.preluv.ui.theme.PreLuvRadius
 import id.ac.ub.preluv.ui.theme.PreLuvSpacing
@@ -121,6 +120,7 @@ private fun OverlayHeaderRow(
     onDismissRequest: () -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = LocalPreLuvStrings.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -147,8 +147,8 @@ private fun OverlayHeaderRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "Tutup",
+                    imageVector = PreLuvHairlineIcons.Close,
+                    contentDescription = strings.close,
                     tint = colors.textPrimary,
                     modifier = Modifier.size(18.dp),
                 )

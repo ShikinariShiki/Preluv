@@ -2,7 +2,6 @@ package id.ac.ub.preluv.core.session
 
 import id.ac.ub.preluv.core.config.PreLuvSupabaseClient
 import id.ac.ub.preluv.core.model.AvailabilityStatus
-import id.ac.ub.preluv.core.model.DistrictOption
 import id.ac.ub.preluv.core.model.ProductDto
 import id.ac.ub.preluv.core.model.ProfileDto
 import id.ac.ub.preluv.core.model.UserRole
@@ -15,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Stores the guest intent (e.g., open chat or favorite on a listing) across AUTH-1/AUTH-2 login flow.
+ * Stores guest intent (such as opening chat or saving a favorite) across login flows.
  */
 data class PendingAuthAction(
     val targetRoute: String,
@@ -30,6 +29,7 @@ data class AuthSessionState(
     val displayName: String? = null,
     val role: UserRole = UserRole.USER,
     val homeDistrictCode: String? = null,
+    val preferredMode: String? = null,
     val emailVerified: Boolean = false,
     val pendingAction: PendingAuthAction? = null,
 ) {
@@ -39,7 +39,7 @@ data class AuthSessionState(
 
 /**
  * Shared session contract exposed by core so auth, buyer, seller, and admin modules coordinate
- * authentication, district preference (AUTH-3), and post-login listing availability checks (AUTH-2).
+ * authentication, district preference, and post-login listing availability checks.
  */
 interface AuthSessionProvider {
     val sessionState: StateFlow<AuthSessionState>
@@ -53,6 +53,8 @@ interface AuthSessionProvider {
         homeDistrictCode: String? = null,
         role: UserRole? = null,
     )
+
+    fun updatePreferredMode(preferredMode: String?) {}
 
     fun setPendingAction(action: PendingAuthAction?)
 
@@ -71,14 +73,20 @@ class DefaultAuthSessionProvider(
     override suspend fun refreshSession(): Result<AuthSessionState> = runCatching {
         val client = clientProvider()
         if (client == null) {
-            val guest = AuthSessionState(
-                isAuthenticated = false,
-                isGuest = true,
-                homeDistrictCode = _sessionState.value.homeDistrictCode ?: DistrictOption.LOWOKWARU.code,
-                pendingAction = _sessionState.value.pendingAction,
-            )
-            _sessionState.value = guest
-            return@runCatching guest
+            val current = _sessionState.value
+            val offlineSession = if (current.isAuthenticated) {
+                current
+            } else {
+                AuthSessionState(
+                    isAuthenticated = false,
+                    isGuest = true,
+                    homeDistrictCode = current.homeDistrictCode,
+                    preferredMode = current.preferredMode,
+                    pendingAction = current.pendingAction,
+                )
+            }
+            _sessionState.value = offlineSession
+            return@runCatching offlineSession
         }
 
         val user = client.auth.currentUserOrNull()
@@ -86,12 +94,21 @@ class DefaultAuthSessionProvider(
             val guest = AuthSessionState(
                 isAuthenticated = false,
                 isGuest = true,
-                homeDistrictCode = _sessionState.value.homeDistrictCode,
+                userId = null,
+                email = null,
+                displayName = null,
+                role = UserRole.USER,
+                homeDistrictCode = null,
+                preferredMode = null,
+                emailVerified = false,
                 pendingAction = _sessionState.value.pendingAction,
             )
             _sessionState.value = guest
             return@runCatching guest
         }
+
+        val previous = _sessionState.value
+        val isSameUser = previous.userId != null && previous.userId == user.id
 
         val profile = runCatching {
             client.from("profiles")
@@ -101,16 +118,30 @@ class DefaultAuthSessionProvider(
                 .decodeSingleOrNull<ProfileDto>()
         }.getOrNull()
 
+        // Never leak a previous account's cached district into a freshly signed-in account.
+        val resolvedDistrict = when {
+            profile != null -> profile.homeDistrictCode
+            isSameUser -> previous.homeDistrictCode
+            else -> null
+        }
+
+        val resolvedDisplayName = profile?.displayName
+            ?: (if (isSameUser) previous.displayName else null)
+            ?: user.userMetadata?.get("full_name")?.toString()?.trim('"')?.takeIf { it.isNotBlank() }
+            ?: user.userMetadata?.get("display_name")?.toString()?.trim('"')?.takeIf { it.isNotBlank() }
+            ?: user.userMetadata?.get("name")?.toString()?.trim('"')?.takeIf { it.isNotBlank() }
+
         val updated = AuthSessionState(
             isAuthenticated = true,
             isGuest = false,
             userId = user.id,
             email = user.email,
-            displayName = profile?.displayName,
+            displayName = resolvedDisplayName,
             role = UserRole.fromDb(profile?.role),
-            homeDistrictCode = profile?.homeDistrictCode ?: _sessionState.value.homeDistrictCode,
+            homeDistrictCode = resolvedDistrict,
+            preferredMode = if (isSameUser) previous.preferredMode else null,
             emailVerified = user.emailConfirmedAt != null || profile?.emailVerifiedAt != null,
-            pendingAction = _sessionState.value.pendingAction,
+            pendingAction = previous.pendingAction,
         )
         _sessionState.value = updated
         updated
@@ -142,6 +173,12 @@ class DefaultAuthSessionProvider(
         }
     }
 
+    override fun updatePreferredMode(preferredMode: String?) {
+        _sessionState.update { current ->
+            current.copy(preferredMode = preferredMode)
+        }
+    }
+
     override fun setPendingAction(action: PendingAuthAction?) {
         _sessionState.update { it.copy(pendingAction = action) }
     }
@@ -155,11 +192,8 @@ class DefaultAuthSessionProvider(
     }
 
     override suspend fun signOut(): Result<Unit> = runCatching {
-        clientProvider()?.auth?.signOut()
-        _sessionState.value = AuthSessionState(
-            isAuthenticated = false,
-            isGuest = true,
-            homeDistrictCode = _sessionState.value.homeDistrictCode,
-        )
+        runCatching { clientProvider()?.auth?.signOut() }
+        // Clear every cached account and district field so the next login starts fresh.
+        _sessionState.value = AuthSessionState()
     }
 }

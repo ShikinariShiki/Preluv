@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.ac.ub.preluv.core.i18n.LocalPreLuvStrings
 import id.ac.ub.preluv.ui.theme.PreLuvColors
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
 
@@ -105,6 +106,7 @@ fun PreLuvBrandLockup(
     showTagline: Boolean = false,
 ) {
     val colors = PreLuvColors.current
+    val strings = LocalPreLuvStrings.current
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -119,7 +121,7 @@ fun PreLuvBrandLockup(
             )
             if (showTagline) {
                 Text(
-                    text = "Preloved Kampus Malang",
+                    text = strings.brandTagline,
                     style = PreLuvTypography.Caption,
                     color = colors.textSecondary,
                 )

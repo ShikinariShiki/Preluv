@@ -20,7 +20,6 @@ import id.ac.ub.preluv.ui.components.LiquidGlassFloatingNav
 import id.ac.ub.preluv.ui.components.PreLuvBrandLockup
 import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
-import id.ac.ub.preluv.ui.components.PreLuvMetaChips
 import id.ac.ub.preluv.ui.components.PreLuvNavTab
 import id.ac.ub.preluv.ui.components.PreLuvStatusPill
 import id.ac.ub.preluv.ui.components.PreLuvStatusTone
@@ -88,9 +87,10 @@ fun BuyerStubEntry(
                         style = PreLuvTypography.Body,
                         color = colors.textSecondary,
                     )
-                    PreLuvMetaChips(
-                        items = listOf(districtLabel, "products", "favorites", "conversations"),
-                        compact = true,
+                    Text(
+                        text = "$districtLabel · products · favorites · conversations",
+                        style = PreLuvTypography.Caption,
+                        color = colors.textSecondary,
                     )
                 }
             }

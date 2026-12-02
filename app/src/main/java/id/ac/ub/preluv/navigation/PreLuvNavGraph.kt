@@ -1,5 +1,7 @@
 package id.ac.ub.preluv.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +24,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import id.ac.ub.preluv.core.i18n.LocalPreLuvStrings
 import id.ac.ub.preluv.core.session.AuthSessionProvider
 import id.ac.ub.preluv.core.session.PendingAuthAction
 import id.ac.ub.preluv.feature.buyer.BuyerStubEntry
+import id.ac.ub.preluv.feature.seller.buildSellerGraph
 import id.ac.ub.preluv.ui.components.LiquidGlassFloatingNav
 import id.ac.ub.preluv.ui.components.PreLuvBrandLockup
 import id.ac.ub.preluv.ui.components.PreLuvButton
@@ -35,7 +39,7 @@ import id.ac.ub.preluv.ui.components.PreLuvStatusTone
 import id.ac.ub.preluv.ui.theme.PreLuvColors
 import id.ac.ub.preluv.ui.theme.PreLuvSpacing
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
-import id.ac.ub.preluv.feature.seller.buildSellerGraph
+
 /**
  * Function signature used by Auth, Seller, Buyer, and Admin feature modules to register their routes.
  */
@@ -53,10 +57,17 @@ fun PreLuvNavHost(
     sellerGraphBuilder: ModuleGraphContributor? = null,
     adminGraphBuilder: ModuleGraphContributor? = null,
 ) {
+    val colors = PreLuvColors.current
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background),
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
     ) {
         authGraph(navController, sessionProvider, authGraphBuilder)
         buyerGraph(navController, sessionProvider, buyerGraphBuilder)
@@ -75,28 +86,30 @@ fun NavGraphBuilder.authGraph(
         return
     }
     composable(PreLuvRoutes.ONBOARDING) {
+        val strings = LocalPreLuvStrings.current
         CoreModuleStubScreen(
-            badgeText = "Fase Fondasi",
-            title = "PreLuv Kampus Malang",
-            description = "Fondasi tema V3, font Allo, dan navigasi modular siap digunakan.",
-            primaryActionLabel = "Jelajah Katalog",
+            badgeText = "PreLuv Malang",
+            title = strings.onboardingTitle1,
+            description = strings.onboardingBody1,
+            primaryActionLabel = strings.continueAsGuest,
             onPrimaryAction = {
                 navController.navigate(PreLuvRoutes.BUYER_HOME) {
                     popUpTo(PreLuvRoutes.ONBOARDING) { inclusive = true }
                 }
             },
-            secondaryActionLabel = "Masuk atau Daftar",
+            secondaryActionLabel = strings.signInCta,
             onSecondaryAction = { navController.navigate(PreLuvRoutes.AUTH_WELCOME) },
         )
     }
     composable(PreLuvRoutes.AUTH_WELCOME) {
+        val strings = LocalPreLuvStrings.current
         CoreModuleStubScreen(
-            badgeText = "Hook Autentikasi",
-            title = "Selamat Datang di PreLuv",
-            description = "Kaitkan feature/auth ke NavGraphBuilder.authGraph untuk layar Masuk, Daftar, dan Pilih Area.",
-            primaryActionLabel = "Lanjut sebagai Tamu",
+            badgeText = strings.createAccountTitle,
+            title = strings.loginTitle,
+            description = strings.loginSubtitle,
+            primaryActionLabel = strings.continueAsGuest,
             onPrimaryAction = { navController.navigate(PreLuvRoutes.BUYER_HOME) },
-            secondaryActionLabel = "Kembali",
+            secondaryActionLabel = strings.back,
             onSecondaryAction = { navController.popBackStack() },
         )
     }
@@ -176,21 +189,27 @@ fun NavGraphBuilder.adminGraph(
         )
     }
     composable(PreLuvRoutes.ADMIN_DASHBOARD) {
+        val strings = LocalPreLuvStrings.current
         CoreModuleStubScreen(
-            badgeText = "Hook Admin Modul 3",
-            title = "Panel Admin PreLuv",
-            description = "Kaitkan feature/admin ke NavGraphBuilder.adminGraph untuk kategori, moderasi, laporan, blokir, dan hapus akun.",
-            primaryActionLabel = "Kembali ke Beranda",
+            badgeText = strings.navAdmin,
+            title = strings.adminPanelLabel,
+            description = strings.brandTagline,
+            primaryActionLabel = strings.back,
             onPrimaryAction = { navController.navigate(PreLuvRoutes.BUYER_HOME) },
         )
     }
 }
 
+/**
+ * Navigates between bottom bar destinations without reloading or flashing when reselecting
+ * the current tab. Invokes [onReselectCurrentTab] on reselect except for [PreLuvNavTab.Akun].
+ */
 fun NavHostController.navigateToBottomTab(
     tab: PreLuvNavTab,
     isAuthenticated: Boolean,
     isAdmin: Boolean,
     onRequireAuth: (PendingAuthAction) -> Unit = {},
+    onReselectCurrentTab: () -> Unit = {},
 ) {
     val destination = when (tab) {
         PreLuvNavTab.Jelajah -> PreLuvRoutes.BUYER_HOME
@@ -210,6 +229,13 @@ fun NavHostController.navigateToBottomTab(
         PreLuvRoutes.BUYER_HOME
     } else {
         destination
+    }
+
+    if (currentDestination?.route == safeDestination) {
+        if (tab != PreLuvNavTab.Akun) {
+            onReselectCurrentTab()
+        }
+        return
     }
 
     navigate(safeDestination) {
@@ -273,6 +299,7 @@ private fun AccountStubScreen(
     onNavigateTab: (PreLuvNavTab) -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = LocalPreLuvStrings.current
     Scaffold(
         containerColor = colors.background,
         bottomBar = {
@@ -295,29 +322,29 @@ private fun AccountStubScreen(
                 verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Md),
             ) {
                 PreLuvStatusPill(
-                    text = if (isAuthenticated) "Akun Aktif" else "Mode Tamu",
+                    text = if (isAuthenticated) strings.activeAccount else strings.guestMode,
                     tone = if (isAuthenticated) PreLuvStatusTone.Available else PreLuvStatusTone.Closed,
                 )
                 Text(
-                    text = "Akun PreLuv",
+                    text = strings.profileTitle,
                     style = PreLuvTypography.ScreenTitle,
                     color = colors.textPrimary,
                 )
                 Text(
-                    text = "Kelola sesi akun, preferensi kecamatan Malang, dan akses moderasi admin dari layar ini.",
+                    text = strings.brandTagline,
                     style = PreLuvTypography.Body,
                     color = colors.textSecondary,
                 )
                 if (!isAuthenticated) {
                     PreLuvButton(
-                        text = "Masuk atau Daftar",
+                        text = strings.signInCta,
                         onClick = onOpenAuth,
                         fillMaxWidth = true,
                     )
                 }
                 if (isAdmin) {
                     PreLuvButton(
-                        text = "Buka Panel Admin",
+                        text = strings.adminPanelLabel,
                         onClick = onOpenAdmin,
                         fillMaxWidth = true,
                         variant = PreLuvButtonVariant.Dark,

@@ -7,19 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -36,6 +30,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import id.ac.ub.preluv.core.i18n.LocalPreLuvStrings
+import id.ac.ub.preluv.core.session.PreLuvLanguage
 import id.ac.ub.preluv.ui.theme.PreLuvColors
 import id.ac.ub.preluv.ui.theme.PreLuvRadius
 import id.ac.ub.preluv.ui.theme.PreLuvSpacing
@@ -75,8 +71,8 @@ fun evaluatePasswordStrength(password: String): PasswordStrengthTier {
 }
 
 /**
- * Video-Unslop password bar with suggested strong passphrase pill, peeking-eyes privacy indicator,
- * monospace character input, and outline-only strength meter (no red requirement checklist walls).
+ * Clean password field with hairline visibility toggle, peeking-eyes privacy status,
+ * monospace character input, and outline-only strength feedback.
  */
 @Composable
 fun PeekingEyesPasswordBar(
@@ -85,18 +81,32 @@ fun PeekingEyesPasswordBar(
     modifier: Modifier = Modifier,
     label: String = "Kata Sandi",
     suggestedPassword: String = "PrLv-84kM-29xA",
-    showSuggestionPill: Boolean = true,
+    showSuggestionPill: Boolean = false,
     onApplySuggestion: ((String) -> Unit)? = null,
 ) {
     val colors = PreLuvColors.current
+    val strings = LocalPreLuvStrings.current
+    val isEn = strings.language == PreLuvLanguage.EN
     var isPasswordVisible by remember { mutableStateOf(false) }
     val strength = remember(password) { evaluatePasswordStrength(password) }
 
     val (outlineColor, strengthLabel, strengthColor) = when (strength) {
         PasswordStrengthTier.Empty -> Triple(colors.borderControl, null, colors.textSecondary)
-        PasswordStrengthTier.Weak -> Triple(colors.statusErrorFg, "Terlalu pasaran, pilih saran", colors.statusErrorFg)
-        PasswordStrengthTier.Fair -> Triple(colors.statusReservedFg, "Cukup baik, tambah simbol agar lebih kuat", colors.statusReservedFg)
-        PasswordStrengthTier.Strong -> Triple(colors.actionPrimary, "Sandi kuat siap pakai", colors.actionPrimary)
+        PasswordStrengthTier.Weak -> Triple(
+            colors.statusErrorFg,
+            if (isEn) "Too short or common" else "Terlalu pendek atau mudah ditebak",
+            colors.statusErrorFg,
+        )
+        PasswordStrengthTier.Fair -> Triple(
+            colors.statusReservedFg,
+            if (isEn) "Good, add a symbol to strengthen" else "Cukup baik, tambah simbol agar lebih kuat",
+            colors.statusReservedFg,
+        )
+        PasswordStrengthTier.Strong -> Triple(
+            colors.actionPrimary,
+            if (isEn) "Strong password" else "Sandi kuat",
+            colors.actionPrimary,
+        )
     }
 
     Column(
@@ -108,13 +118,14 @@ fun PeekingEyesPasswordBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = PreLuvSpacing.MinTouchTarget)
-                    .clip(RoundedCornerShape(PreLuvRadius.Small))
+                    .clip(RoundedCornerShape(PreLuvRadius.Control))
                     .clickable {
                         onPasswordChange(suggestedPassword)
                         onApplySuggestion?.invoke(suggestedPassword)
                     },
-                shape = RoundedCornerShape(PreLuvRadius.Small),
+                shape = RoundedCornerShape(PreLuvRadius.Control),
                 color = colors.actionSelected,
+                border = BorderStroke(0.85.dp, colors.actionSelectedFg.copy(alpha = 0.2f)),
             ) {
                 Row(
                     modifier = Modifier
@@ -124,37 +135,17 @@ fun PeekingEyesPasswordBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Pakai: $suggestedPassword",
+                        text = if (isEn) "Use: $suggestedPassword" else "Pakai: $suggestedPassword",
                         style = PreLuvTypography.Control,
                         color = colors.actionSelectedFg,
                     )
                     Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = "Pakai saran kata sandi",
+                        imageVector = PreLuvHairlineIcons.Copy,
+                        contentDescription = if (isEn) "Use suggested password" else "Pakai saran kata sandi",
                         tint = colors.actionSelectedFg,
                         modifier = Modifier.size(18.dp),
                     )
                 }
-            }
-        }
-
-        // Peeking eyes privacy pill
-        Surface(
-            shape = RoundedCornerShape(PreLuvRadius.Pill),
-            color = colors.stage,
-            border = BorderStroke(1.dp, colors.borderSubtle),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PeekingEyePair(isPeeking = isPasswordVisible)
-                Text(
-                    text = if (isPasswordVisible) "Pratinjau sandi aktif" else "Sandi terlindung",
-                    style = PreLuvTypography.Caption,
-                    color = colors.textSecondary,
-                )
             }
         }
 
@@ -174,13 +165,25 @@ fun PeekingEyesPasswordBar(
                     style = PreLuvTypography.Caption,
                     color = strengthColor,
                 )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PeekingEyePair(isPeeking = isPasswordVisible)
+                    Text(
+                        text = if (isPasswordVisible) strings.passwordVisible else strings.passwordProtected,
+                        style = PreLuvTypography.Caption,
+                        color = colors.textSecondary,
+                    )
+                }
             }
         }
 
         PreLuvTextField(
             value = password,
             onValueChange = onPasswordChange,
-            placeholder = "Minimal 8 karakter",
+            placeholder = strings.passwordPlaceholder,
             textStyle = PreLuvTypography.MonospaceInput,
             outlineColorOverride = outlineColor,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -196,12 +199,13 @@ fun PeekingEyesPasswordBar(
                 ) {
                     Icon(
                         imageVector = if (isPasswordVisible) {
-                            Icons.Outlined.Visibility
+                            PreLuvHairlineIcons.Eye
                         } else {
-                            Icons.Outlined.VisibilityOff
+                            PreLuvHairlineIcons.EyeOff
                         },
-                        contentDescription = if (isPasswordVisible) "Sembunyikan sandi" else "Lihat sandi",
+                        contentDescription = if (isPasswordVisible) strings.hidePassword else strings.showPassword,
                         tint = colors.actionPrimary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             },
@@ -215,7 +219,7 @@ private fun PeekingEyePair(isPeeking: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(2) {
             Surface(
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
                 shape = CircleShape,
                 color = colors.surface,
                 border = BorderStroke(1.dp, colors.borderControl),
@@ -224,7 +228,7 @@ private fun PeekingEyePair(isPeeking: Boolean) {
                     if (isPeeking) {
                         Box(
                             modifier = Modifier
-                                .size(6.dp)
+                                .size(5.dp)
                                 .clip(CircleShape)
                                 .background(colors.textPrimary),
                         )
@@ -232,8 +236,8 @@ private fun PeekingEyePair(isPeeking: Boolean) {
                         Box(
                             modifier = Modifier
                                 .padding(bottom = 4.dp)
-                                .size(width = 8.dp, height = 2.dp)
-                                .clip(RoundedCornerShape(PreLuvRadius.Pill))
+                                .size(width = 7.dp, height = 1.5.dp)
+                                .clip(RoundedCornerShape(PreLuvRadius.MicroBadge))
                                 .background(colors.textSecondary),
                         )
                     }

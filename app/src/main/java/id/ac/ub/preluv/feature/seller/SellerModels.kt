@@ -134,8 +134,28 @@ data class SellerListingFormState(
             return chestValid && topValid && waistValid && bottomValid && hasAtLeastOneMeasurement
         }
 
+    val isDefectPhotoRequired: Boolean
+        get() = condition == SellerConditionOption.CACAT_TERLIHAT
+
+    val requiredPhotoRoles: List<PhotoRole>
+        get() = if (isDefectPhotoRequired) {
+            listOf(PhotoRole.FRONT, PhotoRole.BACK, PhotoRole.DETAIL, PhotoRole.DEFECT)
+        } else {
+            listOf(PhotoRole.FRONT, PhotoRole.BACK, PhotoRole.DETAIL)
+        }
+
     val isStep3Valid: Boolean
-        get() = PhotoRole.entries.all { role ->
+        get() = requiredPhotoRoles.all { role ->
+            photoSlots[role]?.isUploaded == true
+        }
+
+    val failedPhotoRoles: List<PhotoRole>
+        get() = PhotoRole.entries.filter { role ->
+            photoSlots[role]?.isFailed == true
+        }
+
+    val uploadedPhotoCount: Int
+        get() = PhotoRole.entries.count { role ->
             photoSlots[role]?.isUploaded == true
         }
 

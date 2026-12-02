@@ -1,5 +1,6 @@
 package id.ac.ub.preluv.feature.seller
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -13,21 +14,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,42 +35,38 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.PhotoRole
+import id.ac.ub.preluv.core.session.PreLuvLanguage
 import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
+import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.theme.PreLuvColors
-import id.ac.ub.preluv.ui.theme.PreLuvRadius
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
+import java.io.File
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/**
- * Step 3 – Unggah Foto (Empat Sudut Foto Wajib).
- * Dibuat presisi sesuai referensi PNG Figma:
- * - Header: Tombol kembali bundar + Judul "Unggah Foto"
- * - Step pills: "1. Jenis & Kondisi", "2. Ukuran cm", "3. Foto" (hijau aktif)
- * - Subtitle: "Empat Sudut Foto Wajib" (Bold)
- * - 4 Kartu Slot Foto dalam Grid 2x2:
- *   1. Depan
- *   2. Belakang (dengan state unggah gagal + tombol Coba Lagi)
- *   3. Detail Kain
- *   4. Bukti Cacat
- * - Setiap kartu:
- *   - Wadah foto rounded rectangle dengan latar abu-abu/gambar
- *   - Judul slot di bawah foto ("1. Depan", "2. Belakang", "3. Detail Kain", "4. Bukti Cacat")
- *   - Badge status "Terunggah" (hijau lembut) berada persis di bawah judul slot
- * - Banner kuning di bawah: "Ulangi slot Belakang tanpa mengisi ulang form sebelumnya."
- * - Baris tombol aksi bawah: [Simpan Draf] (Outline) & [Pratinjau] (Hijau tebal)
- */
+private data class PendingPhotoEditSession(
+    val role: PhotoRole,
+    val slotTitle: String,
+    val sourceBytes: ByteArray,
+)
+
 @Composable
 fun SellerPhotoUploadScreen(
     onNext: () -> Unit,
@@ -80,38 +75,66 @@ fun SellerPhotoUploadScreen(
     viewModel: SellerViewModel? = null,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
+    val isEn = strings.language == PreLuvLanguage.EN
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     val uiState = viewModel?.uiState?.collectAsState()?.value
     var localFormState by remember { mutableStateOf(SellerListingFormState()) }
     val formState = uiState?.formState ?: localFormState
 
     var pendingRole by remember { mutableStateOf<PhotoRole?>(null) }
+    var activeEditorSession by remember { mutableStateOf<PendingPhotoEditSession?>(null) }
+
+    fun slotTitleFor(role: PhotoRole): String = when (role) {
+        PhotoRole.FRONT -> if (isEn) "1. Front" else "1. Depan"
+        PhotoRole.BACK -> if (isEn) "2. Back" else "2. Belakang"
+        PhotoRole.DETAIL -> if (isEn) "3. Fabric Detail" else "3. Detail Kain"
+        PhotoRole.DEFECT -> if (formState.isDefectPhotoRequired) {
+            if (isEn) "4. Flaw Proof" else "4. Bukti Cacat"
+        } else {
+            if (isEn) "4. Extra Photo (Optional)" else "4. Foto Tambahan (Opsional)"
+        }
+    }
+
     val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.GetContent(),
     ) { uri ->
-        uri?.let { pickedUri ->
-            val selectedUri = pickedUri.toString()
-            pendingRole?.let { role ->
-                if (viewModel != null) {
-                    val bytes = runCatching {
-                        context.contentResolver.openInputStream(pickedUri)?.use { it.readBytes() }
-                    }.getOrNull()
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        viewModel.uploadPhotoSlot(role, selectedUri, bytes)
-                    } else {
-                        viewModel.setPhotoLocalUri(role, selectedUri)
-                        viewModel.updatePhotoSlotStatus(
-                            role = role,
-                            status = UploadSlotStatus.Failed,
-                            errorMessage = "Gagal membaca berkas foto. Silakan pilih ulang.",
-                        )
-                    }
+        val role = pendingRole ?: return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+            }
+            if (bytes != null && bytes.isNotEmpty()) {
+                activeEditorSession = PendingPhotoEditSession(
+                    role = role,
+                    slotTitle = slotTitleFor(role),
+                    sourceBytes = bytes,
+                )
+            } else {
+                val errMsg = if (isEn) {
+                    "Could not read the selected photo. Please try again."
                 } else {
-                    val updated = formState.photoSlots.toMutableMap()
-                    val existing = updated[role] ?: PhotoSlotState(role = role)
-                    updated[role] = existing.copy(
-                        localUri = selectedUri,
-                        uploadStatus = UploadSlotStatus.Uploaded,
+                    "Gagal membaca file foto. Pilih ulang foto."
+                }
+                if (viewModel != null) {
+                    viewModel.setPhotoLocalUri(role, uri.toString())
+                    viewModel.updatePhotoSlotStatus(
+                        role = role,
+                        status = UploadSlotStatus.Failed,
+                        errorMessage = errMsg,
+                    )
+                } else {
+                    val updated = localFormState.photoSlots.toMutableMap()
+                    updated[role] = PhotoSlotState(
+                        role = role,
+                        localUri = uri.toString(),
+                        uploadStatus = UploadSlotStatus.Failed,
+                        errorMessage = errMsg,
                     )
                     localFormState = localFormState.copy(photoSlots = updated)
                 }
@@ -119,21 +142,76 @@ fun SellerPhotoUploadScreen(
         }
     }
 
+    fun openPickerFor(role: PhotoRole) {
+        pendingRole = role
+        photoPicker.launch("image/*")
+    }
+
+    fun openEditorForExisting(role: PhotoRole) {
+        val slot = formState.photoSlots[role]
+        val cached = viewModel?.getCachedPhotoBytes(role)
+        if (cached != null && cached.isNotEmpty()) {
+            activeEditorSession = PendingPhotoEditSession(
+                role = role,
+                slotTitle = slotTitleFor(role),
+                sourceBytes = cached,
+            )
+            return
+        }
+        val uriStr = slot?.localUri ?: slot?.remoteObjectPath
+        if (uriStr.isNullOrBlank()) {
+            openPickerFor(role)
+            return
+        }
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    when {
+                        uriStr.startsWith("content://") ->
+                            context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { it.readBytes() }
+                        uriStr.startsWith("file://") ->
+                            Uri.parse(uriStr).path?.let { File(it).readBytes() }
+                        uriStr.startsWith("http://") || uriStr.startsWith("https://") ->
+                            URL(uriStr).openStream().use { it.readBytes() }
+                        else -> null
+                    }
+                }.getOrNull()
+            }
+            if (bytes != null && bytes.isNotEmpty()) {
+                activeEditorSession = PendingPhotoEditSession(
+                    role = role,
+                    slotTitle = slotTitleFor(role),
+                    sourceBytes = bytes,
+                )
+            } else {
+                openPickerFor(role)
+            }
+        }
+    }
+
+    val requiredCount = formState.requiredPhotoRoles.size
+    val uploadedRequiredCount = formState.requiredPhotoRoles.count { formState.photoSlots[it]?.isUploaded == true }
+    val failedRoles = formState.failedPhotoRoles
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.background,
         bottomBar = {
-            // Baris Tombol Aksi Bawah: [Simpan Draf] [Pratinjau]
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.background)
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PreLuvButton(
-                    text = if (formState.isSavingDraft) "Menyimpan..." else "Simpan Draf",
+                    text = if (formState.isSavingDraft) {
+                        if (isEn) "Saving..." else "Menyimpan..."
+                    } else {
+                        if (isEn) "Save Draft" else "Simpan Draf"
+                    },
                     onClick = {
                         if (viewModel != null) {
                             viewModel.saveDraft(onComplete = onBack)
@@ -146,235 +224,176 @@ fun SellerPhotoUploadScreen(
                     modifier = Modifier.weight(1f),
                 )
                 PreLuvButton(
-                    text = "Pratinjau",
+                    text = strings.sellerStepPreview,
                     onClick = {
                         viewModel?.nextStep()
                         onNext()
                     },
                     variant = PreLuvButtonVariant.Primary,
-                    modifier = Modifier.weight(1.4f),
+                    modifier = Modifier.weight(1.35f),
                 )
             }
-        }
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .statusBarsPadding()
+                .padding(innerPadding)
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            // ==========================================
-            // HEADER: Tombol Back Bundar + Judul Tengah
-            // ==========================================
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(
-                    onClick = {
-                        viewModel?.previousStep()
-                        onBack()
-                    },
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(44.dp)
-                        .background(colors.surface, shape = CircleShape)
-                        .padding(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = "Kembali ke Step 2",
-                        tint = colors.textPrimary,
-                    )
-                }
+            SellerTopHeader(
+                title = if (isEn) "Upload Photos" else "Unggah Foto",
+                onBack = {
+                    viewModel?.previousStep()
+                    onBack()
+                },
+            )
 
+            SellerStepProgressBar(currentStep = 3)
+
+            // Dynamic section title reflecting required vs optional slot 4
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Unggah Foto",
-                    style = PreLuvTypography.ScreenTitle.copy(
+                    text = if (formState.isDefectPhotoRequired) {
+                        if (isEn) "4 Required Photo Angles" else "4 Sudut Foto Wajib"
+                    } else {
+                        if (isEn) "3 Required Photos · 1 Optional" else "3 Foto Wajib · 1 Opsional"
+                    },
+                    style = PreLuvTypography.SectionTitle.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                     ),
                     color = colors.textPrimary,
                 )
+                Text(
+                    text = if (isEn) {
+                        "$uploadedRequiredCount of $requiredCount required uploaded · Tap a photo to crop, rotate, or mark details."
+                    } else {
+                        "$uploadedRequiredCount dari $requiredCount foto wajib siap · Ketuk foto untuk potong, putar, atau tandai detail."
+                    },
+                    style = PreLuvTypography.Caption,
+                    color = colors.textSecondary,
+                )
             }
 
-            // ==========================================
-            // STEP PILLS: 1. Jenis & Kondisi | 2. Ukuran cm | 3. Foto
-            // ==========================================
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
-                    color = Color(0xFFDFF0E9),
-                    modifier = Modifier.weight(1.2f),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "1. Jenis & Kondisi",
-                            style = PreLuvTypography.Caption.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
-                            ),
-                            color = Color(0xFF0F6E56),
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
-                    color = Color(0xFFDFF0E9),
-                    modifier = Modifier.weight(1.1f),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "2. Ukuran cm",
-                            style = PreLuvTypography.Caption.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
-                            ),
-                            color = Color(0xFF0F6E56),
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
-                    color = Color(0xFF0F6E56),
-                    modifier = Modifier.weight(1.1f),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "3. Foto",
-                            style = PreLuvTypography.Caption.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                            ),
-                            color = Color.White,
-                        )
-                    }
-                }
-            }
-
-            // ==========================================
-            // SUBTITLE: Empat Sudut Foto Wajib
-            // ==========================================
-            Text(
-                text = "Empat Sudut Foto Wajib",
-                style = PreLuvTypography.SectionTitle.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
-                ),
-                color = colors.textPrimary,
-            )
-
-            // ==========================================
-            // GRID 2x2 KARTU SLOT FOTO
-            // ==========================================
-            // Baris 1: 1. Depan & 2. Belakang
+            // 2x2 photo slot grid
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PhotoSlotItem(
-                    title = "1. Depan",
-                    role = PhotoRole.FRONT,
+                    title = slotTitleFor(PhotoRole.FRONT),
                     slotState = formState.photoSlots[PhotoRole.FRONT],
+                    isOptional = false,
+                    isEn = isEn,
                     modifier = Modifier.weight(1f),
-                    onPick = {
-                        pendingRole = PhotoRole.FRONT
-                        photoPicker.launch("image/*")
+                    onPickNew = { openPickerFor(PhotoRole.FRONT) },
+                    onEditPhoto = { openEditorForExisting(PhotoRole.FRONT) },
+                    onRetry = {
+                        if (viewModel != null) viewModel.retryPhotoSlot(PhotoRole.FRONT)
+                        else openPickerFor(PhotoRole.FRONT)
                     },
                 )
-
                 PhotoSlotItem(
-                    title = "2. Belakang",
-                    role = PhotoRole.BACK,
+                    title = slotTitleFor(PhotoRole.BACK),
                     slotState = formState.photoSlots[PhotoRole.BACK],
+                    isOptional = false,
+                    isEn = isEn,
                     modifier = Modifier.weight(1f),
-                    onPick = {
-                        pendingRole = PhotoRole.BACK
-                        photoPicker.launch("image/*")
-                    },
+                    onPickNew = { openPickerFor(PhotoRole.BACK) },
+                    onEditPhoto = { openEditorForExisting(PhotoRole.BACK) },
                     onRetry = {
-                        pendingRole = PhotoRole.BACK
-                        photoPicker.launch("image/*")
+                        if (viewModel != null) viewModel.retryPhotoSlot(PhotoRole.BACK)
+                        else openPickerFor(PhotoRole.BACK)
                     },
                 )
             }
 
-            // Baris 2: 3. Detail Kain & 4. Bukti Cacat
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PhotoSlotItem(
-                    title = "3. Detail Kain",
-                    role = PhotoRole.DETAIL,
+                    title = slotTitleFor(PhotoRole.DETAIL),
                     slotState = formState.photoSlots[PhotoRole.DETAIL],
+                    isOptional = false,
+                    isEn = isEn,
                     modifier = Modifier.weight(1f),
-                    onPick = {
-                        pendingRole = PhotoRole.DETAIL
-                        photoPicker.launch("image/*")
+                    onPickNew = { openPickerFor(PhotoRole.DETAIL) },
+                    onEditPhoto = { openEditorForExisting(PhotoRole.DETAIL) },
+                    onRetry = {
+                        if (viewModel != null) viewModel.retryPhotoSlot(PhotoRole.DETAIL)
+                        else openPickerFor(PhotoRole.DETAIL)
                     },
                 )
-
                 PhotoSlotItem(
-                    title = "4. Bukti Cacat",
-                    role = PhotoRole.DEFECT,
+                    title = slotTitleFor(PhotoRole.DEFECT),
                     slotState = formState.photoSlots[PhotoRole.DEFECT],
+                    isOptional = !formState.isDefectPhotoRequired,
+                    isEn = isEn,
                     modifier = Modifier.weight(1f),
-                    onPick = {
-                        pendingRole = PhotoRole.DEFECT
-                        photoPicker.launch("image/*")
+                    onPickNew = { openPickerFor(PhotoRole.DEFECT) },
+                    onEditPhoto = { openEditorForExisting(PhotoRole.DEFECT) },
+                    onRetry = {
+                        if (viewModel != null) viewModel.retryPhotoSlot(PhotoRole.DEFECT)
+                        else openPickerFor(PhotoRole.DEFECT)
                     },
                 )
             }
 
-            // ==========================================
-            // BANNER KUNING: INFORMASI ULANGI SLOT
-            // ==========================================
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFFEF5D4),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            // Dynamic retry banner: ONLY rendered when at least one slot actually failed
+            if (failedRoles.isNotEmpty()) {
+                val failedNames = failedRoles.joinToString(", ") { slotTitleFor(it) }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.statusErrorBg,
+                    border = BorderStroke(1.dp, colors.statusErrorFg.copy(alpha = 0.35f)),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.WarningAmber,
-                        contentDescription = null,
-                        tint = Color(0xFF8A6100),
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.WarningAmber,
+                            contentDescription = null,
+                            tint = colors.statusErrorFg,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = if (isEn) {
+                                "Upload failed for $failedNames. Retry that slot without refilling earlier steps."
+                            } else {
+                                "Unggah gagal pada $failedNames. Ulangi slot tersebut tanpa mengisi ulang form sebelumnya."
+                            },
+                            style = PreLuvTypography.Caption.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = colors.statusErrorFg,
+                        )
+                    }
+                }
+            }
+
+            formState.formError?.let { err ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.statusErrorBg,
+                ) {
                     Text(
-                        text = "Ulangi slot Belakang tanpa mengisi ulang form sebelumnya.",
-                        style = PreLuvTypography.Caption.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 17.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = Color(0xFF6B5824),
+                        text = err,
+                        style = PreLuvTypography.Caption,
+                        color = colors.statusErrorFg,
+                        modifier = Modifier.padding(12.dp),
                     )
                 }
             }
@@ -382,53 +401,89 @@ fun SellerPhotoUploadScreen(
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
+
+    activeEditorSession?.let { session ->
+        SellerPhotoEditorDialog(
+            role = session.role,
+            slotTitle = session.slotTitle,
+            sourceBytes = session.sourceBytes,
+            onDismiss = { activeEditorSession = null },
+            onReplacePhoto = {
+                val targetRole = session.role
+                activeEditorSession = null
+                openPickerFor(targetRole)
+            },
+            onConfirm = { editedUri, editedBytes ->
+                val targetRole = session.role
+                activeEditorSession = null
+                if (viewModel != null) {
+                    viewModel.uploadPhotoSlot(targetRole, editedUri, editedBytes)
+                } else {
+                    val updated = localFormState.photoSlots.toMutableMap()
+                    updated[targetRole] = PhotoSlotState(
+                        role = targetRole,
+                        localUri = editedUri,
+                        remoteObjectPath = "local/$targetRole",
+                        uploadStatus = UploadSlotStatus.Uploaded,
+                    )
+                    localFormState = localFormState.copy(photoSlots = updated)
+                }
+            },
+        )
+    }
 }
 
-/**
- * Komponen satu slot kartu foto sesuai desain PNG Figma.
- */
 @Composable
 private fun PhotoSlotItem(
     title: String,
-    role: PhotoRole,
     slotState: PhotoSlotState?,
+    isOptional: Boolean,
+    isEn: Boolean,
+    onPickNew: () -> Unit,
+    onEditPhoto: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onPick: () -> Unit,
-    onRetry: () -> Unit = onPick,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
     val hasPhoto = !slotState?.localUri.isNullOrBlank() || !slotState?.remoteObjectPath.isNullOrBlank()
     val isFailed = slotState?.isFailed == true
+    val isUploading = slotState?.isUploading == true
+    val isUploaded = slotState?.isUploaded == true
 
     val cardBorder = when {
-        isFailed -> BorderStroke(1.5.dp, Color(0xFFD43838))
-        hasPhoto -> BorderStroke(1.5.dp, Color(0xFF0F6E56))
+        isFailed -> BorderStroke(1.5.dp, colors.statusErrorFg)
+        isUploaded -> BorderStroke(1.5.dp, colors.actionPrimary)
         else -> BorderStroke(1.dp, colors.borderSubtle)
     }
 
-    val cardBg = if (isFailed) Color(0xFFFDE8E8) else colors.surface
+    val cardBg = if (isFailed) colors.statusErrorBg else colors.surface
 
     Surface(
-        modifier = modifier.clickable { onPick() },
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.clickable {
+            when {
+                isFailed -> onRetry()
+                hasPhoto && !isUploading -> onEditPhoto()
+                !isUploading -> onPickNew()
+            }
+        },
+        shape = RoundedCornerShape(16.dp),
         color = cardBg,
         border = cardBorder,
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Wadah Foto Kotak Rounded
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(130.dp)
-                    .clip(RoundedCornerShape(14.dp)),
-                color = if (isFailed) Color.White else Color(0xFFF0F4F7),
+                    .height(128.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isFailed) colors.surface else colors.stage),
             ) {
                 when {
                     isFailed -> {
-                        // Tampilan Gagal Sesuai PNG
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -436,112 +491,172 @@ private fun PhotoSlotItem(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.WarningAmber,
-                                contentDescription = "Gagal",
-                                tint = Color(0xFFD43838),
-                                modifier = Modifier.size(28.dp),
+                                contentDescription = null,
+                                tint = colors.statusErrorFg,
+                                modifier = Modifier.size(26.dp),
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Unggah gagal",
+                                text = if (isEn) "Upload failed" else "Unggah gagal",
                                 style = PreLuvTypography.Caption.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                 ),
-                                color = Color(0xFFD43838),
+                                color = colors.statusErrorFg,
                             )
                         }
                     }
 
                     hasPhoto -> {
-                        // Tampilkan Gambar Terunggah
                         AsyncImage(
                             model = slotState?.localUri ?: slotState?.remoteObjectPath,
                             contentDescription = title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        if (isUploading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(colors.background.copy(alpha = 0.6f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    strokeWidth = 2.5.dp,
+                                    color = colors.actionPrimary,
+                                )
+                            }
+                        }
                     }
 
                     else -> {
-                        // Placeholder Ikon Gambar
-                        Box(
+                        Column(
                             modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Image,
-                                contentDescription = "Placeholder",
-                                tint = Color(0xFF94A3B8),
-                                modifier = Modifier.size(36.dp),
+                                imageVector = PreLuvHairlineIcons.Camera,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(28.dp),
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (isEn) "Tap to add" else "Pilih foto",
+                                style = PreLuvTypography.Caption,
+                                color = colors.textSecondary,
                             )
                         }
                     }
                 }
             }
 
-            // Judul Slot Foto: "1. Depan", "2. Belakang", dll.
             Text(
                 text = title,
                 style = PreLuvTypography.Body.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                 ),
-                color = if (isFailed) Color(0xFFC02A2A) else colors.textPrimary,
+                color = if (isFailed) colors.statusErrorFg else colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
 
-            // Status atau Tombol Coba Lagi di Bawah Judul
-            if (isFailed) {
-                Surface(
-                    onClick = onRetry,
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
-                    color = Color(0xFFB32626),
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+            when {
+                isFailed -> {
+                    Surface(
+                        onClick = onRetry,
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.dangerSolid,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(34.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Coba Lagi",
-                            style = PreLuvTypography.Caption.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                            ),
-                            color = Color.White,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = null,
+                                tint = colors.dangerSolidFg,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = strings.retry,
+                                style = PreLuvTypography.Caption.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                ),
+                                color = colors.dangerSolidFg,
+                            )
+                        }
                     }
                 }
-            } else if (hasPhoto) {
-                // Badge Terunggah Hijau Lembut Persis Sesuai PNG
-                Surface(
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
-                    color = Color(0xFFDFF0E9),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center,
+
+                isUploading -> {
+                    Text(
+                        text = if (isEn) "Uploading..." else "Mengunggah...",
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Medium),
+                        color = colors.textSecondary,
+                    )
+                }
+
+                isUploaded -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = PreLuvHairlineIcons.Check,
+                                contentDescription = null,
+                                tint = colors.actionPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (isEn) "Uploaded" else "Terunggah",
+                                style = PreLuvTypography.Caption.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                ),
+                                color = colors.actionPrimary,
+                            )
+                        }
                         Text(
-                            text = "Terunggah",
+                            text = strings.edit,
                             style = PreLuvTypography.Caption.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
                             ),
-                            color = Color(0xFF0F6E56),
+                            color = colors.textSecondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable { onEditPhoto() }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                         )
                     }
                 }
-            } else {
-                // Spacer penyeimbang tinggi jika belum ada foto
-                Spacer(modifier = Modifier.height(20.dp))
+
+                else -> {
+                    Text(
+                        text = if (isOptional) {
+                            if (isEn) "Optional" else "Opsional"
+                        } else {
+                            if (isEn) "Required" else "Wajib"
+                        },
+                        style = PreLuvTypography.Caption.copy(fontSize = 11.sp),
+                        color = colors.textSecondary,
+                    )
+                }
             }
         }
     }

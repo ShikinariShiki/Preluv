@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,7 +40,7 @@ enum class PreLuvButtonVariant {
 }
 
 /**
- * Shared 48dp minimum touch-target pill button matching Page 01 ActionButton variants.
+ * Shared 48dp minimum touch-target action button with crisp 12dp architectural corners.
  */
 @Composable
 fun PreLuvButton(
@@ -51,17 +52,18 @@ fun PreLuvButton(
     loading: Boolean = false,
     fillMaxWidth: Boolean = false,
     leadingIcon: ImageVector? = null,
+    shape: Shape = RoundedCornerShape(PreLuvRadius.Control),
 ) {
     val colors = PreLuvColors.current
 
     val (containerColor, contentColor, borderColor) = when (variant) {
         PreLuvButtonVariant.Primary -> Triple(colors.actionPrimary, colors.actionPrimaryFg, null)
         PreLuvButtonVariant.Dark -> Triple(colors.inkDark, colors.inkDarkFg, null)
-        PreLuvButtonVariant.Secondary -> Triple(colors.actionSelected, colors.actionSelectedFg, null)
+        PreLuvButtonVariant.Secondary -> Triple(colors.actionSelected, colors.actionSelectedFg, colors.actionSelectedFg.copy(alpha = 0.16f))
         PreLuvButtonVariant.Outline -> Triple(Color.Transparent, colors.textPrimary, colors.borderControl)
         PreLuvButtonVariant.Ghost -> Triple(Color.Transparent, colors.actionPrimary, null)
         PreLuvButtonVariant.Danger -> Triple(colors.dangerSolid, colors.dangerSolidFg, null)
-        PreLuvButtonVariant.DangerSoft -> Triple(colors.statusErrorBg, colors.statusErrorFg, null)
+        PreLuvButtonVariant.DangerSoft -> Triple(colors.statusErrorBg, colors.statusErrorFg, colors.statusErrorFg.copy(alpha = 0.2f))
         PreLuvButtonVariant.Glass -> Triple(colors.glassSurface, colors.textPrimary, colors.glassBorder)
     }
 
@@ -73,14 +75,14 @@ fun PreLuvButton(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = effectiveModifier,
-        shape = RoundedCornerShape(PreLuvRadius.Pill),
+        shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
             disabledContainerColor = colors.statusClosedBg,
             disabledContentColor = colors.statusClosedFg,
         ),
-        border = borderColor?.let { BorderStroke(1.25.dp, it) },
+        border = borderColor?.let { BorderStroke(1.dp, it) },
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 0.dp,

@@ -35,6 +35,8 @@ import kotlinx.serialization.json.put
 data class SellerListingSnapshot(
     val listings: List<ProductDto>,
     val coverPhotoUrls: Map<String, String>,
+    val chestWidthCmByListing: Map<String, Double> = emptyMap(),
+    val photoCountByListing: Map<String, Int> = emptyMap(),
 )
 
 data class SellerListingEditDetail(
@@ -186,6 +188,7 @@ class SellerRepository(
                 .decodeList<ProductDto>()
 
             val listingIds = listings.map { it.listingId }
+            var photoCountMap: Map<String, Int> = emptyMap()
             val coverMap = if (listingIds.isEmpty()) {
                 emptyMap()
             } else {
@@ -195,7 +198,9 @@ class SellerRepository(
                         order("sort_order", Order.ASCENDING)
                     }
                     .decodeList<ListingPhotoDto>()
-                photos.groupBy { it.listingId }.mapValues { (_, list) ->
+                val groupedPhotos = photos.groupBy { it.listingId }
+                photoCountMap = groupedPhotos.mapValues { (_, list) -> list.size }
+                groupedPhotos.mapValues { (_, list) ->
                     val cover = list.firstOrNull { it.isCover }
                         ?: list.firstOrNull { it.photoRole == PhotoRole.FRONT.dbValue }
                         ?: list.first()
@@ -203,7 +208,28 @@ class SellerRepository(
                 }
             }
 
-            SellerListingSnapshot(listings = listings, coverPhotoUrls = coverMap)
+            val chestWidthMap = if (listingIds.isEmpty()) {
+                emptyMap()
+            } else {
+                runCatching {
+                    client.from("listing_measurements")
+                        .select {
+                            filter {
+                                isIn("listing_id", listingIds)
+                                eq("measurement_type", MeasurementType.CHEST_WIDTH.dbValue)
+                            }
+                        }
+                        .decodeList<ListingMeasurementDto>()
+                        .associate { it.listingId to it.valueCm }
+                }.getOrDefault(emptyMap())
+            }
+
+            SellerListingSnapshot(
+                listings = listings,
+                coverPhotoUrls = coverMap,
+                chestWidthCmByListing = chestWidthMap,
+                photoCountByListing = photoCountMap,
+            )
         }
 
     override suspend fun fetchListingEditDetail(listingId: String): Result<SellerListingEditDetail?> =
@@ -246,7 +272,7 @@ class SellerRepository(
         bytes: ByteArray,
     ): Result<String> =
         runCatching {
-            require(bytes.isNotEmpty()) { "Berkas foto kosong. Silakan pilih ulang foto." }
+            require(bytes.isNotEmpty()) { "File foto kosong. Pilih ulang foto." }
             val client = requireSupabaseClient()
             val sellerId = requireSellerId(client)
             val safeListingId = ensureValidUuid(listingId)
@@ -280,7 +306,9 @@ class SellerRepository(
                 AvailabilityStatus.DRAFT.dbValue
             }
 
-            val payload = UpsertProductPayload(
+            val publishedAtIso = if (publish) Instant.now().toString() else null
+
+            fun buildPayload(moderationStatus: ModerationStatus) = UpsertProductPayload(
                 listingId = listingUuid,
                 sellerId = sellerId,
                 categoryId = categoryId,
@@ -293,18 +321,22 @@ class SellerRepository(
                 conditionCode = formState.condition.code,
                 defectDescription = formState.defectDescription.trim(),
                 availabilityStatus = availability,
-                moderationStatus = ModerationStatus.PENDING.dbValue,
+                moderationStatus = moderationStatus.dbValue,
                 swapEnabled = formState.swapEnabled,
                 clientRequestId = listingUuid,
-                publishedAt = if (publish) Instant.now().toString() else null,
+                publishedAt = publishedAtIso,
             )
 
-            val savedProduct = client.from("products")
-                .upsert(payload) {
-                    onConflict = "listing_id"
-                    select()
-                }
-                .decodeSingle<ProductDto>()
+            // Try post-moderation (approved) on publish so listings appear immediately once migration 002 is live;
+            // fall back to pending automatically if server RLS still enforces pending.
+            val savedProduct = executePostModerationUpsert(publish = publish) { targetModeration ->
+                client.from("products")
+                    .upsert(buildPayload(targetModeration)) {
+                        onConflict = "listing_id"
+                        select()
+                    }
+                    .decodeSingle<ProductDto>()
+            }
 
             val measurementPayloads = buildList {
                 formState.chestWidthCm.toDoubleOrNull()?.takeIf { it > 0.0 }?.let {
@@ -594,5 +626,25 @@ class SellerRepository(
 
     companion object {
         const val LISTING_PHOTOS_BUCKET = "listing-photos"
+
+        /**
+         * Attempts post-moderation publish with APPROVED first and falls back to PENDING
+         * if server RLS still requires pending status prior to migration 002.
+         */
+        internal suspend fun <T> executePostModerationUpsert(
+            publish: Boolean,
+            attempt: suspend (ModerationStatus) -> T,
+        ): T {
+            if (!publish) {
+                return attempt(ModerationStatus.PENDING)
+            }
+            return try {
+                attempt(ModerationStatus.APPROVED)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                attempt(ModerationStatus.PENDING)
+            }
+        }
     }
 }

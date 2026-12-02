@@ -1,7 +1,6 @@
 package id.ac.ub.preluv.feature.seller
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,25 +10,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checkroom
-import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,42 +36,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.SubcomposeAsyncImage
 import id.ac.ub.preluv.core.common.formatRupiah
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.PhotoRole
+import id.ac.ub.preluv.core.session.PreLuvLanguage
 import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
+import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.theme.PreLuvColors
-import id.ac.ub.preluv.ui.theme.PreLuvRadius
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
 
-/**
- * Step 4 – Pratinjau & Aturan.
- * Dibuat presisi sesuai referensi PNG Figma Pratinjau & Aturan:
- * - Header: Tombol kembali bundar + Judul tengah "Pratinjau & Aturan"
- * - Card 1 (Kartu Produk):
- *   - Thumbnail foto produk (crop proporsional rounded rectangle)
- *   - Nama produk (bold)
- *   - Harga produk (hijau bold)
- *   - Baris chip: [Label M] [LD 52 cm] [Lowokwaru]
- *   - Baris chip kedua / kondisi: [Baik]
- * - Card 2 (Aturan Konten PreLuv):
- *   - Ikon perisai centang + judul "Aturan Konten PreLuv"
- *   - 1. Hanya pakaian layak pakai. Sepatu, tas, topi, dan aksesori ditolak.
- *   - 2. Foto asli tanpa filter dan wajib menulis cacat yang terlihat.
- *   - 3. Nomor kontak pribadi tidak ditulis di deskripsi publik.
- * - Banner 3 (Konfirmasi):
- *   - Ikon centang lingkaran + teks "Foto dan kondisi sudah sesuai barang asli"
- * - Card 4 (Perlindungan Terbit Ganda):
- *   - Judul bold "Perlindungan Terbit Ganda"
- *   - Subtitle "Kirim ulang saat jaringan lemah tetap menghasilkan satu listing."
- * - Tombol Bawah: [Terbitkan Listing] (Hijau tebal)
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SellerPreviewScreen(
@@ -87,21 +62,41 @@ fun SellerPreviewScreen(
     viewModel: SellerViewModel? = null,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
+    val isEn = strings.language == PreLuvLanguage.EN
+
     val uiState = viewModel?.uiState?.collectAsState()?.value
-    var localFormState by remember { mutableStateOf(SellerListingFormState()) }
+    var localFormState by remember { mutableStateOf(SellerListingFormState(contentRulesAgreed = true)) }
     val formState = uiState?.formState ?: localFormState
 
     var showPublishConfirmDialog by remember { mutableStateOf(false) }
 
-    // Ambil data aktual form seller
-    val titleText = formState.title.ifBlank { "Kemeja Flanel Kotak Biru" }
-    val priceText = formState.priceIdr?.let { formatRupiah(it) } ?: "Rp45.000"
+    val titleText = formState.title.ifBlank {
+        if (isEn) "Untitled Listing" else "Judul Belum Diisi"
+    }
+    val priceText = formState.priceIdr?.let { formatRupiah(it) } ?: "Rp0"
     val sizeText = "Label ${formState.factorySize.label}"
-    val ldMeasurement = if (formState.chestWidthCm.isNotBlank()) "LD ${formState.chestWidthCm} cm" else "LD 52 cm"
-    val districtText = formState.selectedDistrict.label.ifBlank { "Lowokwaru" }
-    val conditionText = formState.condition.label.ifBlank { "Baik" }
+    val ldMeasurement = formState.chestWidthCm.takeIf { it.isNotBlank() }?.let { "LD $it cm" }
+    val districtText = formState.selectedDistrict.label
+    val conditionText = if (isEn) {
+        when (formState.condition) {
+            SellerConditionOption.SEPERTI_BARU -> "Like New"
+            SellerConditionOption.BAIK -> "Good"
+            SellerConditionOption.CACAT_TERLIHAT -> "Visible Flaw"
+        }
+    } else {
+        formState.condition.label
+    }
+    val photoCount = formState.uploadedPhotoCount
+    val photoCountLabel = if (isEn) "$photoCount Photos" else "$photoCount Foto"
 
-    // Foto depan produk aktual
+    val metaSummaryParts = listOfNotNull(
+        sizeText,
+        ldMeasurement,
+        districtText.takeIf { it.isNotBlank() },
+        conditionText,
+    )
+
     val frontPhotoUri = formState.photoSlots[PhotoRole.FRONT]?.localUri
         ?: formState.photoSlots[PhotoRole.FRONT]?.remoteObjectPath
 
@@ -116,73 +111,43 @@ fun SellerPreviewScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
                 ) {
                     PreLuvButton(
-                        text = "Terbitkan Listing",
+                        text = strings.publishListing,
                         onClick = { showPublishConfirmDialog = true },
+                        loading = formState.isPublishing,
                         variant = PreLuvButtonVariant.Primary,
                         fillMaxWidth = true,
-                        modifier = Modifier.height(52.dp),
                     )
                 }
             }
-        }
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .statusBarsPadding()
+                .padding(innerPadding)
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            // ==========================================
-            // HEADER: Tombol Back Bundar + Judul Tengah
-            // ==========================================
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(
-                    onClick = {
-                        viewModel?.previousStep()
-                        onBack()
-                    },
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(44.dp)
-                        .background(colors.surface, shape = CircleShape)
-                        .padding(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = "Kembali ke Step 3",
-                        tint = colors.textPrimary,
-                    )
-                }
+            SellerTopHeader(
+                title = if (isEn) "Preview & Rules" else "Pratinjau & Aturan",
+                onBack = {
+                    viewModel?.previousStep()
+                    onBack()
+                },
+            )
 
-                Text(
-                    text = "Pratinjau & Aturan",
-                    style = PreLuvTypography.ScreenTitle.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                    ),
-                    color = colors.textPrimary,
-                )
-            }
-
-            // ==========================================
-            // 1. KARTU PRODUK (SESUAI INPUT AKTUAL SELLER)
-            // ==========================================
+            // 1. Listing summary card (inline metadata, zero pill slop)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = colors.surface,
                 border = BorderStroke(1.dp, colors.borderSubtle),
             ) {
@@ -191,11 +156,10 @@ fun SellerPreviewScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    // Thumbnail Foto Produk
                     Surface(
                         modifier = Modifier
                             .size(80.dp)
-                            .clip(RoundedCornerShape(16.dp)),
+                            .clip(RoundedCornerShape(14.dp)),
                         color = colors.stage,
                     ) {
                         if (!frontPhotoUri.isNullOrBlank()) {
@@ -212,11 +176,11 @@ fun SellerPreviewScreen(
                                         Icon(
                                             imageVector = Icons.Outlined.Checkroom,
                                             contentDescription = null,
-                                            tint = colors.textSecondary.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(36.dp),
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(32.dp),
                                         )
                                     }
-                                }
+                                },
                             )
                         } else {
                             Box(
@@ -226,8 +190,8 @@ fun SellerPreviewScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Checkroom,
                                     contentDescription = null,
-                                    tint = colors.textSecondary.copy(alpha = 0.6f),
-                                    modifier = Modifier.size(36.dp),
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(32.dp),
                                 )
                             }
                         }
@@ -244,7 +208,8 @@ fun SellerPreviewScreen(
                                 fontSize = 16.sp,
                             ),
                             color = colors.textPrimary,
-                            maxLines = 1,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = priceText,
@@ -254,123 +219,17 @@ fun SellerPreviewScreen(
                             ),
                             color = colors.actionPrimary,
                         )
-
-                        // Baris Chip 1: Label M, LD
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            PreviewMetaChip(text = sizeText)
-                            PreviewMetaChip(text = ldMeasurement)
-                        }
-
-                        // Baris Chip 2: Lowokwaru di bawah LD sejajar dengan Baik
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            PreviewMetaChip(text = districtText)
-                            PreviewMetaChip(text = conditionText)
-                        }
-                    }
-                }
-            }
-
-            // ==========================================
-            // 2. KARTU ATURAN KONTEN PRELUV
-            // ==========================================
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.borderSubtle),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Security,
-                            contentDescription = null,
-                            tint = Color(0xFF0F6E56),
-                            modifier = Modifier.size(20.dp),
-                        )
+                        SellerInlineMetaText(parts = metaSummaryParts)
                         Text(
-                            text = "Aturan Konten PreLuv",
-                            style = PreLuvTypography.SectionTitle.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                            ),
-                            color = colors.textPrimary,
+                            text = photoCountLabel,
+                            style = PreLuvTypography.Caption,
+                            color = colors.textSecondary,
                         )
                     }
-
-                    Text(
-                        text = "1. Hanya pakaian layak pakai. Sepatu, tas, topi, dan aksesori ditolak.",
-                        style = PreLuvTypography.Body.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                        ),
-                        color = Color(0xFF334155),
-                    )
-
-                    Text(
-                        text = "2. Foto asli tanpa filter dan wajib menulis cacat yang terlihat.",
-                        style = PreLuvTypography.Body.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                        ),
-                        color = Color(0xFF334155),
-                    )
-
-                    Text(
-                        text = "3. Nomor kontak pribadi tidak ditulis di deskripsi publik.",
-                        style = PreLuvTypography.Body.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                        ),
-                        color = Color(0xFF334155),
-                    )
                 }
             }
 
-            // ==========================================
-            // 3. BANNER CENTANG HIJAU
-            // ==========================================
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFEAF5F0),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = Color(0xFF0F6E56),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "Foto dan kondisi sudah sesuai barang asli",
-                        style = PreLuvTypography.Body.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                        ),
-                        color = Color(0xFF0F6E56),
-                    )
-                }
-            }
-
-            // ==========================================
-            // 4. KARTU PERLINDUNGAN TERBIT GANDA
-            // ==========================================
+            // 2. Content rules card (crisp contrast in both Light and Dark themes)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -379,10 +238,123 @@ fun SellerPreviewScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = PreLuvHairlineIcons.Shield,
+                            contentDescription = null,
+                            tint = colors.actionPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = if (isEn) "PreLuv Listing Rules" else "Aturan Konten PreLuv",
+                            style = PreLuvTypography.SectionTitle.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            ),
+                            color = colors.textPrimary,
+                        )
+                    }
+
+                    val rules = if (isEn) {
+                        listOf(
+                            "1. Wearable clothes only. Shoes, bags, hats, and accessories are not allowed.",
+                            "2. Use unfiltered real photos and note any visible flaws honestly.",
+                            "3. Do not include personal phone numbers in the public description.",
+                        )
+                    } else {
+                        listOf(
+                            "1. Hanya pakaian layak pakai. Sepatu, tas, topi, dan aksesori ditolak.",
+                            "2. Gunakan foto asli tanpa filter dan catat cacat yang terlihat.",
+                            "3. Jangan tulis nomor kontak pribadi di deskripsi publik.",
+                        )
+                    }
+                    rules.forEach { rule ->
+                        Text(
+                            text = rule,
+                            style = PreLuvTypography.Body.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                            ),
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+            }
+
+            // 3. Dark-aware interactive confirmation row (never bright white on dark!)
+            val isAgreed = formState.contentRulesAgreed
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable {
+                        val nextAgreed = !isAgreed
+                        if (viewModel != null) {
+                            viewModel.toggleContentRules(nextAgreed)
+                        } else {
+                            localFormState = localFormState.copy(contentRulesAgreed = nextAgreed)
+                        }
+                    },
+                shape = RoundedCornerShape(14.dp),
+                color = if (isAgreed) colors.actionSelected else colors.surface,
+                border = BorderStroke(
+                    1.dp,
+                    if (isAgreed) colors.actionPrimary.copy(alpha = 0.45f) else colors.borderControl,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = isAgreed,
+                        onCheckedChange = { checked ->
+                            if (viewModel != null) {
+                                viewModel.toggleContentRules(checked)
+                            } else {
+                                localFormState = localFormState.copy(contentRulesAgreed = checked)
+                            }
+                        },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = colors.actionPrimary,
+                            checkmarkColor = colors.actionPrimaryFg,
+                            uncheckedColor = colors.borderControl,
+                        ),
+                    )
+                    Text(
+                        text = if (isEn) {
+                            "Photos and condition match the actual item"
+                        } else {
+                            "Foto dan kondisi sudah sesuai barang asli"
+                        },
+                        style = PreLuvTypography.Body.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        ),
+                        color = if (isAgreed) colors.actionSelectedFg else colors.textPrimary,
+                    )
+                }
+            }
+
+            // 4. Duplicate publish protection note
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.borderSubtle),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "Perlindungan Terbit Ganda",
+                        text = if (isEn) "Duplicate Protection" else "Perlindungan Terbit Ganda",
                         style = PreLuvTypography.Body.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
@@ -390,7 +362,11 @@ fun SellerPreviewScreen(
                         color = colors.textPrimary,
                     )
                     Text(
-                        text = "Kirim ulang saat jaringan lemah tetap menghasilkan satu listing.",
+                        text = if (isEn) {
+                            "Retrying on a slow connection still creates only one listing."
+                        } else {
+                            "Kirim ulang saat jaringan lambat tetap menghasilkan satu listing."
+                        },
                         style = PreLuvTypography.Caption.copy(
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
@@ -400,68 +376,84 @@ fun SellerPreviewScreen(
                 }
             }
 
+            formState.formError?.let { err ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.statusErrorBg,
+                    border = BorderStroke(1.dp, colors.statusErrorFg.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        text = err,
+                        style = PreLuvTypography.Caption,
+                        color = colors.statusErrorFg,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
         }
 
-        // ==========================================
-        // OVERLAY DIALOG: TERBITKAN LISTING SEKARANG?
-        // Mengikuti 100% presisi visual PNG Terbitkan Listing Sekarang
-        // ==========================================
+        // Dark-aware Publish Confirmation Dialog
         if (showPublishConfirmDialog) {
             BasicAlertDialog(
                 onDismissRequest = { showPublishConfirmDialog = false },
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color.White,
+                    shape = RoundedCornerShape(24.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
                     modifier = Modifier
                         .fillMaxWidth(0.9f)
                         .padding(16.dp),
-                    shadowElevation = 8.dp,
                 ) {
                     Column(
                         modifier = Modifier.padding(22.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        // Header Dialog: Judul + Tombol X
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Terbitkan Listing Sekarang?",
+                                text = if (isEn) "Publish Listing Now?" else "Terbitkan Listing Sekarang?",
                                 style = PreLuvTypography.ScreenTitle.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 18.sp,
                                 ),
-                                color = Color.Black,
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f),
                             )
-                            IconButton(
+                            Surface(
                                 onClick = { showPublishConfirmDialog = false },
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .background(Color(0xFFF1F5F9), shape = CircleShape),
+                                modifier = Modifier.size(34.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = colors.stage,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Tutup",
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = PreLuvHairlineIcons.Close,
+                                        contentDescription = strings.close,
+                                        tint = colors.textPrimary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         }
 
-                        // Banner Hijau Lembut Sesuai PNG
+                        // Dark-aware summary box
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFFEAF5F0),
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.actionSelected,
+                            border = BorderStroke(1.dp, colors.actionPrimary.copy(alpha = 0.25f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
                                     text = titleText,
@@ -469,7 +461,7 @@ fun SellerPreviewScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                     ),
-                                    color = Color(0xFF0F6E56),
+                                    color = colors.textPrimary,
                                 )
                                 Text(
                                     text = priceText,
@@ -477,117 +469,61 @@ fun SellerPreviewScreen(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
                                     ),
-                                    color = Color(0xFF0F6E56),
+                                    color = colors.actionSelectedFg,
                                 )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    PreviewMetaChip(text = sizeText)
-                                    PreviewMetaChip(text = ldMeasurement)
-                                    PreviewMetaChip(text = "4 Foto")
-                                }
+                                SellerInlineMetaText(
+                                    parts = listOfNotNull(sizeText, ldMeasurement, photoCountLabel),
+                                )
                             }
                         }
 
-                        // Keterangan moderator
                         Text(
-                            text = "Produk akan ditinjau tim moderator sebelum atau saat tampil di katalog.",
+                            text = if (isEn) {
+                                "Your listing goes live in the catalog and remains subject to moderator review."
+                            } else {
+                                "Produk langsung tayang di katalog dan tetap dapat ditinjau tim moderator."
+                            },
                             style = PreLuvTypography.Caption.copy(
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
                             ),
-                            color = Color(0xFF475569),
+                            color = colors.textSecondary,
                         )
 
-                        // Baris Tombol Aksi: [Periksa / Kembali] & [Ya, Terbitkan]
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            // Tombol Periksa (Batal/Kembali)
-                            Surface(
+                            PreLuvButton(
+                                text = if (isEn) "Review" else "Periksa",
                                 onClick = { showPublishConfirmDialog = false },
-                                shape = RoundedCornerShape(PreLuvRadius.Pill),
-                                color = Color.White,
-                                border = BorderStroke(1.2.dp, Color(0xFF64748B)),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = "Periksa",
-                                        style = PreLuvTypography.Control.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 14.sp,
-                                        ),
-                                        color = Color(0xFF1E293B),
-                                    )
-                                }
-                            }
-
-                            // Tombol Ya, Terbitkan (Hijau Tua Presisi PNG)
-                            Surface(
+                                variant = PreLuvButtonVariant.Outline,
+                                modifier = Modifier.weight(1f),
+                            )
+                            PreLuvButton(
+                                text = if (formState.isPublishing) {
+                                    if (isEn) "Publishing..." else "Menerbitkan..."
+                                } else {
+                                    if (isEn) "Yes, Publish" else "Ya, Terbitkan"
+                                },
                                 onClick = {
                                     if (!formState.isPublishing) {
                                         showPublishConfirmDialog = false
                                         if (viewModel != null) {
+                                            viewModel.toggleContentRules(true)
                                             viewModel.publishCurrentListing(onSuccess = onNext)
                                         } else {
                                             onNext()
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(PreLuvRadius.Pill),
-                                color = Color(0xFF0F6E56),
-                                modifier = Modifier
-                                    .weight(1.3f)
-                                    .height(46.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = if (formState.isPublishing) "Menerbitkan..." else "Ya, Terbitkan",
-                                        style = PreLuvTypography.Control.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                        ),
-                                        color = Color.White,
-                                    )
-                                }
-                            }
+                                variant = PreLuvButtonVariant.Primary,
+                                modifier = Modifier.weight(1.25f),
+                            )
                         }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun PreviewMetaChip(text: String) {
-    Surface(
-        shape = RoundedCornerShape(PreLuvRadius.Pill),
-        color = Color(0xFFEDF1F5),
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = text,
-                style = PreLuvTypography.Caption.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = Color(0xFF4C5D6A),
-            )
         }
     }
 }

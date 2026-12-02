@@ -56,6 +56,10 @@ fun NavGraphBuilder.buildSellerGraph(
                     navController.navigate(PreLuvRoutes.SELLER_CREATE)
                 }
             },
+            onContinueDraft = { product ->
+                sellerViewModel.loadProductForEditById(product.listingId, fallbackProduct = product)
+                navController.navigate(PreLuvRoutes.SELLER_CREATE)
+            },
             onManageOrder = {
                 sellerViewModel.loadOrdersAndOffers()
                 navController.navigate(PreLuvRoutes.SELLER_ORDERS)
@@ -72,6 +76,9 @@ fun NavGraphBuilder.buildSellerGraph(
                     onRequireAuth = { pending ->
                         sessionProvider.setPendingAction(pending)
                         navController.navigate(PreLuvRoutes.AUTH_WELCOME)
+                    },
+                    onReselectCurrentTab = {
+                        sellerViewModel.loadSellerData()
                     },
                 )
             },

@@ -23,7 +23,7 @@ import id.ac.ub.preluv.ui.theme.PreLuvSpacing
 import id.ac.ub.preluv.ui.theme.PreLuvTypography
 
 /**
- * Shared text input using PreLuv V3 border/surface tokens and >= 48dp touch height.
+ * Shared text input using PreLuv V4 Light/Dark surface tokens and >= 48dp touch height.
  */
 @Composable
 fun PreLuvTextField(
@@ -50,7 +50,7 @@ fun PreLuvTextField(
 ) {
     val colors = PreLuvColors.current
     val hasError = !errorText.isNullOrBlank()
-    val unfocusedBorder = outlineColorOverride ?: colors.borderControl
+    val unfocusedBorder = outlineColorOverride ?: colors.borderControl.copy(alpha = if (colors.isDark) 0.55f else 0.72f)
     val focusedBorder = outlineColorOverride ?: colors.actionPrimary
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -80,7 +80,7 @@ fun PreLuvTextField(
                     Text(
                         text = it,
                         style = PreLuvTypography.Body,
-                        color = colors.textSecondary,
+                        color = colors.textSecondary.copy(alpha = 0.78f),
                     )
                 }
             },
@@ -90,17 +90,22 @@ fun PreLuvTextField(
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            shape = RoundedCornerShape(PreLuvRadius.Small),
+            shape = RoundedCornerShape(PreLuvRadius.Control),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = colors.background,
-                unfocusedContainerColor = colors.background,
+                focusedContainerColor = colors.surface,
+                unfocusedContainerColor = colors.surface,
                 disabledContainerColor = colors.stage,
-                errorContainerColor = colors.background,
+                errorContainerColor = colors.surface,
                 focusedBorderColor = focusedBorder,
                 unfocusedBorderColor = unfocusedBorder,
+                disabledBorderColor = colors.borderSubtle,
                 errorBorderColor = colors.statusErrorFg,
                 focusedTextColor = colors.textPrimary,
                 unfocusedTextColor = colors.textPrimary,
+                disabledTextColor = colors.textSecondary,
+                errorTextColor = colors.textPrimary,
+                focusedPlaceholderColor = colors.textSecondary.copy(alpha = 0.78f),
+                unfocusedPlaceholderColor = colors.textSecondary.copy(alpha = 0.78f),
                 cursorColor = colors.actionPrimary,
             ),
         )

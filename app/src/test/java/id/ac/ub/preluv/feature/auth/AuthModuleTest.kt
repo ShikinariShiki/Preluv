@@ -4,10 +4,12 @@ import id.ac.ub.preluv.core.config.SupabaseConfig
 import id.ac.ub.preluv.core.model.AvailabilityStatus
 import id.ac.ub.preluv.core.model.DistrictOption
 import id.ac.ub.preluv.core.model.UserRole
+import id.ac.ub.preluv.core.session.AppPreferences
 import id.ac.ub.preluv.core.session.AuthSessionProvider
 import id.ac.ub.preluv.core.session.AuthSessionState
 import id.ac.ub.preluv.core.session.DefaultAuthSessionProvider
 import id.ac.ub.preluv.core.session.PendingAuthAction
+import id.ac.ub.preluv.core.session.UserPreferredMode
 import id.ac.ub.preluv.navigation.PreLuvRoutes
 import id.ac.ub.preluv.ui.components.PasswordStrengthTier
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +64,7 @@ class AuthModuleTest {
     }
 
     @Test
-    fun passwordStrengthAndSignUpValidationClassifyWeakAndSuggestedPassphrases() {
+    fun passwordStrengthAndSignUpValidationClassifyWeakAndStrongPassphrases() {
         val empty = AuthValidation.validateSignUpPassword("")
         assertFalse(empty.isValid)
         assertEquals(PasswordStrengthTier.Empty, empty.strength)
@@ -71,10 +73,32 @@ class AuthModuleTest {
         assertFalse(weak.isValid)
         assertEquals(PasswordStrengthTier.Weak, weak.strength)
 
-        val suggested = AuthValidation.validateSignUpPassword("PrLv-84kM-29xA")
-        assertTrue(suggested.isValid)
-        assertEquals(PasswordStrengthTier.Strong, suggested.strength)
-        assertNull(suggested.errorMessage)
+        val strong = AuthValidation.validateSignUpPassword("Malang!2026Ab")
+        assertTrue(strong.isValid)
+        assertEquals(PasswordStrengthTier.Strong, strong.strength)
+        assertNull(strong.errorMessage)
+    }
+
+    @Test
+    fun splitFirstAndLastNameSignUpCombinesCleanlyAndValidatesInput() = runTest(testDispatcher) {
+        val sessionProvider = DefaultAuthSessionProvider(clientProvider = { null })
+        val repository = SupabaseAuthRepository(
+            config = SupabaseConfig("", "", ""),
+            sessionProvider = sessionProvider,
+            clientProvider = { null },
+        )
+        val viewModel = AuthViewModel(repository = repository, sessionProvider = sessionProvider)
+
+        viewModel.onSignUpFirstNameChange("Raka")
+        viewModel.onSignUpLastNameChange("Pratama")
+        viewModel.onSignUpEmailChange("raka.ub@student.ac.id")
+        viewModel.onSignUpPasswordChange("Malang!2026Ab")
+        viewModel.submitEmailSignUp()
+
+        assertEquals("Raka Pratama", viewModel.uiState.value.signUpName)
+        assertNull(viewModel.uiState.value.signUpNameError)
+        assertEquals("Raka Pratama", sessionProvider.sessionState.value.displayName)
+        assertNotNull(viewModel.uiState.value.signUpConfirmationMessage)
     }
 
     @Test
@@ -131,13 +155,14 @@ class AuthModuleTest {
     }
 
     @Test
-    fun auth3DistrictSelectionSupportsAllFiveMalangDistrictsAndPersistsToSession() = runTest(testDispatcher) {
+    fun auth3DistrictSelectionSupportsAllFiveMalangDistrictsAndRolePreference() = runTest(testDispatcher) {
         val sessionProvider = DefaultAuthSessionProvider(clientProvider = { null })
         val repository = SupabaseAuthRepository(
             config = SupabaseConfig("", "", ""),
             sessionProvider = sessionProvider,
             clientProvider = { null },
         )
+        val appPreferences = AppPreferences(context = null)
         val profileViewModel = ProfileViewModel(
             repository = repository,
             sessionProvider = sessionProvider,
@@ -155,6 +180,7 @@ class AuthModuleTest {
             profileViewModel.uiState.value.districts.map { it.option },
         )
 
+        profileViewModel.selectPreferredMode(UserPreferredMode.SELLER)
         profileViewModel.selectDistrict(DistrictOption.KLOJEN)
         assertEquals(DistrictOption.KLOJEN, profileViewModel.uiState.value.selectedDistrict)
 
@@ -162,13 +188,149 @@ class AuthModuleTest {
         val job = launch(testDispatcher) {
             navEventDeferred.add(profileViewModel.events.first())
         }
-        profileViewModel.saveDistrictAndStart()
+        profileViewModel.saveDistrictAndStart(appPreferences)
         job.join()
 
         assertEquals("klojen", sessionProvider.sessionState.value.homeDistrictCode)
+        assertEquals("seller", sessionProvider.sessionState.value.preferredMode)
+        assertEquals(UserPreferredMode.SELLER, appPreferences.preferredMode.value)
         assertEquals("klojen", profileViewModel.uiState.value.lastSavedDistrictCode)
         val nav = navEventDeferred.firstOrNull() as? AuthNavigationEvent.NavigateTo
-        assertEquals(PreLuvRoutes.BUYER_HOME, nav?.route)
+        assertEquals(PreLuvRoutes.SELLER_HOME, nav?.route)
+    }
+
+    @Test
+    fun cleanSignOutClearsCachedDistrictAndSessionStateCompletely() = runTest(testDispatcher) {
+        val sessionProvider = DefaultAuthSessionProvider(clientProvider = { null })
+        sessionProvider.updateLocalProfile(
+            displayName = "Kevin",
+            homeDistrictCode = DistrictOption.BLIMBING.code,
+            role = UserRole.USER,
+        )
+        sessionProvider.updatePreferredMode(UserPreferredMode.BUYER.code)
+        sessionProvider.setPendingAction(PendingAuthAction(targetRoute = PreLuvRoutes.SELLER_HOME))
+
+        assertEquals("blimbing", sessionProvider.sessionState.value.homeDistrictCode)
+
+        sessionProvider.signOut().getOrThrow()
+
+        val afterSignOut = sessionProvider.sessionState.value
+        assertFalse(afterSignOut.isAuthenticated)
+        assertTrue(afterSignOut.isGuest)
+        assertNull(afterSignOut.userId)
+        assertNull(afterSignOut.email)
+        assertNull(afterSignOut.displayName)
+        assertNull(afterSignOut.homeDistrictCode)
+        assertNull(afterSignOut.preferredMode)
+        assertNull(afterSignOut.pendingAction)
+    }
+
+    @Test
+    fun nativeGoogleCredentialSuccessForwardsTokenAndNonceToAccountSetup() = runTest(testDispatcher) {
+        val sessionProvider = FakeAuthSessionProvider(
+            initialState = AuthSessionState(),
+            listingStatuses = mutableMapOf(),
+        )
+        var capturedToken: String? = null
+        var capturedNonce: String? = null
+        val repository = object : AuthRepository {
+            override val isSupabaseConfigured: Boolean = true
+            override suspend fun signInWithEmail(email: String, password: String): Result<AuthSessionState> =
+                Result.failure(UnsupportedOperationException())
+
+            override suspend fun signUpWithEmail(
+                fullName: String,
+                email: String,
+                password: String,
+            ): Result<SignUpOutcome> = Result.failure(UnsupportedOperationException())
+
+            override suspend fun signInWithGoogle(
+                idToken: String?,
+                nonce: String?,
+            ): Result<GoogleAuthOutcome> {
+                capturedToken = idToken
+                capturedNonce = nonce
+                val authSession = AuthSessionState(
+                    isAuthenticated = true,
+                    isGuest = false,
+                    userId = "google-id-token-user",
+                    email = "kevin@ub.ac.id",
+                    displayName = "Kevin",
+                    homeDistrictCode = DistrictOption.LOWOKWARU.code,
+                    emailVerified = true,
+                )
+                sessionProvider.emitSession(authSession)
+                return Result.success(
+                    GoogleAuthOutcome(
+                        launchedOAuth = false,
+                        session = authSession,
+                        message = "Berhasil masuk dengan Google.",
+                    ),
+                )
+            }
+
+            override suspend fun sendRecoveryLink(
+                email: String,
+                mode: RecoveryRequestMode,
+            ): Result<String> = Result.failure(UnsupportedOperationException())
+
+            override suspend fun updateHomeDistrict(district: DistrictOption): Result<AuthSessionState> =
+                Result.failure(UnsupportedOperationException())
+
+            override suspend fun verifyPendingListingAvailability(listingId: String): Result<PendingListingPreview> =
+                Result.failure(UnsupportedOperationException())
+
+            override suspend fun refreshSession(): Result<AuthSessionState> = sessionProvider.refreshSession()
+            override suspend fun signOut(): Result<Unit> = sessionProvider.signOut()
+        }
+
+        val viewModel = AuthViewModel(repository = repository, sessionProvider = sessionProvider)
+        val emittedEvents = mutableListOf<AuthNavigationEvent>()
+        val collectJob = launch(testDispatcher) {
+            viewModel.events.collect { emittedEvents.add(it) }
+        }
+
+        // Cancelled picker clears loading silently with no error
+        viewModel.setGoogleLoading(true)
+        viewModel.onGoogleCredentialOutcome(GoogleCredentialOutcome.Cancelled)
+        assertFalse(viewModel.uiState.value.isGoogleLoading)
+        assertNull(viewModel.uiState.value.errorMessage)
+
+        // Successful ID token passes nonce and transitions smoothly to Account Setup
+        viewModel.onGoogleCredentialOutcome(
+            GoogleCredentialOutcome.Success(
+                idToken = "mock-google-jwt",
+                rawNonce = "nonce-123",
+                displayName = "Kevin",
+                email = "kevin@ub.ac.id",
+            ),
+        )
+        collectJob.cancel()
+
+        assertEquals("mock-google-jwt", capturedToken)
+        assertEquals("nonce-123", capturedNonce)
+        val nav = emittedEvents.lastOrNull() as? AuthNavigationEvent.NavigateTo
+        assertEquals(PreLuvRoutes.DISTRICT_PICKER, nav?.route)
+    }
+
+    @Test
+    fun malangLocationResolverMatchesGeocodedTextAndNearestCoordinates() {
+        assertEquals(DistrictOption.LOWOKWARU, MalangLocationResolver.resolveDistrictFromText("Ketawanggede, Lowokwaru, Kota Malang"))
+        assertEquals(DistrictOption.KEDUNGKANDANG, MalangLocationResolver.resolveDistrictFromText("Sawojajar, Malang"))
+        assertEquals(DistrictOption.SUKUN, MalangLocationResolver.resolveDistrictFromText("Dieng, Pisang Candi"))
+        assertEquals(DistrictOption.BLIMBING, MalangLocationResolver.resolveDistrictFromText("Arjosari, Malang"))
+        assertEquals(DistrictOption.KLOJEN, MalangLocationResolver.resolveDistrictFromText("Oro-oro Dowo, Klojen"))
+
+        // Coordinate checks across all 5 Malang districts
+        assertEquals(DistrictOption.LOWOKWARU, MalangLocationResolver.nearestMalangDistrict(-7.9522, 112.6137))
+        assertEquals(DistrictOption.KLOJEN, MalangLocationResolver.nearestMalangDistrict(-7.9826, 112.6308))
+        assertEquals(DistrictOption.SUKUN, MalangLocationResolver.nearestMalangDistrict(-8.0010, 112.6180))
+        assertEquals(DistrictOption.BLIMBING, MalangLocationResolver.nearestMalangDistrict(-7.9370, 112.6510))
+        assertEquals(DistrictOption.KEDUNGKANDANG, MalangLocationResolver.nearestMalangDistrict(-7.9770, 112.6620))
+
+        // Far coordinate outside Kota Malang reports distance > 25 km
+        val (_, farDistance) = MalangLocationResolver.nearestMalangDistrictWithDistance(-6.2088, 106.8456)
+        assertTrue(farDistance > 25.0)
     }
 
     @Test
@@ -183,7 +345,7 @@ class AuthModuleTest {
 
         viewModel.onSignUpNameChange("Bella Putri")
         viewModel.onSignUpEmailChange("bella.ub@student.ac.id")
-        viewModel.onSignUpPasswordChange("PrLv-84kM-29xA")
+        viewModel.onSignUpPasswordChange("Malang!2026Ab")
         viewModel.submitEmailSignUp()
 
         val afterSignUp = viewModel.uiState.value
@@ -214,13 +376,16 @@ class AuthModuleTest {
                 password: String,
             ): Result<SignUpOutcome> = Result.failure(UnsupportedOperationException())
 
-            override suspend fun signInWithGoogle(idToken: String?): Result<GoogleAuthOutcome> =
+            override suspend fun signInWithGoogle(
+                idToken: String?,
+                nonce: String?,
+            ): Result<GoogleAuthOutcome> =
                 Result.success(
                     GoogleAuthOutcome(
                         launchedOAuth = true,
                         session = null,
                         oAuthUrl = null,
-                        message = "Mengalihkan ke masuk Google.",
+                        message = "Membuka halaman masuk Google.",
                     ),
                 )
 
@@ -299,6 +464,12 @@ class AuthModuleTest {
                     homeDistrictCode = homeDistrictCode ?: current.homeDistrictCode,
                     role = role ?: current.role,
                 )
+            }
+        }
+
+        override fun updatePreferredMode(preferredMode: String?) {
+            _sessionState.update { current ->
+                current.copy(preferredMode = preferredMode)
             }
         }
 

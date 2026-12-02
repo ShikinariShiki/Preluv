@@ -120,6 +120,145 @@ class SellerModuleTest {
         assertNotNull(viewModel.uiState.value.actionMessage)
     }
 
+    @Test
+    fun `defect photo slot is optional for good or like_new and required for visible_defect`() {
+        val threeUploadedSlots = SellerListingFormState.defaultPhotoSlots().toMutableMap().apply {
+            this[PhotoRole.FRONT] = PhotoSlotState(
+                role = PhotoRole.FRONT,
+                remoteObjectPath = "listings/1/front.jpg",
+                uploadStatus = UploadSlotStatus.Uploaded,
+            )
+            this[PhotoRole.BACK] = PhotoSlotState(
+                role = PhotoRole.BACK,
+                remoteObjectPath = "listings/1/back.jpg",
+                uploadStatus = UploadSlotStatus.Uploaded,
+            )
+            this[PhotoRole.DETAIL] = PhotoSlotState(
+                role = PhotoRole.DETAIL,
+                remoteObjectPath = "listings/1/detail.jpg",
+                uploadStatus = UploadSlotStatus.Uploaded,
+            )
+        }
+
+        val likeNewForm = SellerListingFormState(
+            condition = SellerConditionOption.SEPERTI_BARU,
+            photoSlots = threeUploadedSlots,
+        )
+        assertFalse(likeNewForm.isDefectPhotoRequired)
+        assertTrue(likeNewForm.isStep3Valid)
+        assertEquals(3, likeNewForm.uploadedPhotoCount)
+
+        val goodForm = SellerListingFormState(
+            condition = SellerConditionOption.BAIK,
+            photoSlots = threeUploadedSlots,
+        )
+        assertFalse(goodForm.isDefectPhotoRequired)
+        assertTrue(goodForm.isStep3Valid)
+
+        val defectFormMissingSlot4 = SellerListingFormState(
+            condition = SellerConditionOption.CACAT_TERLIHAT,
+            photoSlots = threeUploadedSlots,
+        )
+        assertTrue(defectFormMissingSlot4.isDefectPhotoRequired)
+        assertFalse(defectFormMissingSlot4.isStep3Valid)
+
+        val fourUploadedSlots = threeUploadedSlots.toMutableMap().apply {
+            this[PhotoRole.DEFECT] = PhotoSlotState(
+                role = PhotoRole.DEFECT,
+                remoteObjectPath = "listings/1/defect.jpg",
+                uploadStatus = UploadSlotStatus.Uploaded,
+            )
+        }
+        val defectFormComplete = defectFormMissingSlot4.copy(photoSlots = fourUploadedSlots)
+        assertTrue(defectFormComplete.isStep3Valid)
+        assertEquals(4, defectFormComplete.uploadedPhotoCount)
+    }
+
+    @Test
+    fun `photo editor transform state supports rotate flip crop aspect and brush undo clear`() {
+        var state = PhotoEditorTransformState()
+
+        // Rotate 90 and verify angle wrapping
+        state = state.rotate90(currentImageAspect = 1.5f)
+        assertEquals(90, state.rotationDegrees)
+
+        // Aspect 1:1 on landscape 2:1 image should center-crop width to 0.5
+        state = state.selectCropAspect(PhotoCropAspect.SQUARE, currentImageAspect = 2f)
+        assertEquals(PhotoCropAspect.SQUARE, state.cropAspect)
+        assertEquals(0.25f, state.cropRect.left, 0.01f)
+        assertEquals(0.75f, state.cropRect.right, 0.01f)
+
+        // Aspect 4:5 on square 1:1 image should center-crop width to 0.8
+        state = state.selectCropAspect(PhotoCropAspect.PORTRAIT_4_5, currentImageAspect = 1f)
+        assertEquals(0.1f, state.cropRect.left, 0.01f)
+        assertEquals(0.9f, state.cropRect.right, 0.01f)
+
+        // Mark brush strokes + flip horizontal + undo + clear
+        val stroke1 = PhotoBrushStroke(
+            points = listOf(NormalizedPoint(0.2f, 0.3f), NormalizedPoint(0.4f, 0.5f)),
+            colorArgb = PhotoBrushColor.RED.argb,
+        )
+        val stroke2 = PhotoBrushStroke(
+            points = listOf(NormalizedPoint(0.6f, 0.7f)),
+            colorArgb = PhotoBrushColor.AMBER.argb,
+        )
+        state = state.addStroke(stroke1).addStroke(stroke2)
+        assertEquals(2, state.strokes.size)
+
+        state = state.toggleFlipHorizontal()
+        assertTrue(state.flipHorizontal)
+        assertEquals(0.8f, state.strokes.first().points.first().x, 0.001f)
+
+        state = state.toggleFlipVertical()
+        assertTrue(state.flipVertical)
+        assertEquals(0.7f, state.strokes.first().points.first().y, 0.001f)
+
+        state = state.undoStroke()
+        assertEquals(1, state.strokes.size)
+
+        state = state.clearStrokes()
+        assertTrue(state.strokes.isEmpty())
+
+        state = state.resetAll()
+        assertEquals(0, state.rotationDegrees)
+        assertFalse(state.flipHorizontal)
+        assertFalse(state.flipVertical)
+        assertEquals(PhotoCropAspect.ORIGINAL, state.cropAspect)
+    }
+
+    @Test
+    fun `post moderation upsert prefers approved and falls back to pending when server rejects approved`() = runTest {
+        // Case 1: migration 002 live -> approved succeeds immediately
+        val attempted1 = mutableListOf<ModerationStatus>()
+        val result1 = SellerRepository.executePostModerationUpsert(publish = true) { status ->
+            attempted1.add(status)
+            status
+        }
+        assertEquals(ModerationStatus.APPROVED, result1)
+        assertEquals(listOf(ModerationStatus.APPROVED), attempted1)
+
+        // Case 2: pre-migration 002 RLS rejects approved -> automatic fallback to pending
+        val attempted2 = mutableListOf<ModerationStatus>()
+        val result2 = SellerRepository.executePostModerationUpsert(publish = true) { status ->
+            attempted2.add(status)
+            if (status == ModerationStatus.APPROVED) {
+                throw IllegalStateException("RLS violation: moderation_status must be pending")
+            }
+            status
+        }
+        assertEquals(ModerationStatus.PENDING, result2)
+        assertEquals(listOf(ModerationStatus.APPROVED, ModerationStatus.PENDING), attempted2)
+
+        // Case 3: draft save -> stays pending directly
+        val attempted3 = mutableListOf<ModerationStatus>()
+        val result3 = SellerRepository.executePostModerationUpsert(publish = false) { status ->
+            attempted3.add(status)
+            status
+        }
+        assertEquals(ModerationStatus.PENDING, result3)
+        assertEquals(listOf(ModerationStatus.PENDING), attempted3)
+    }
+
     private class FakeSellerDataSource(
         val failRoles: MutableSet<PhotoRole> = mutableSetOf(),
     ) : SellerDataSource {

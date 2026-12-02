@@ -35,17 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -69,15 +60,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.ac.ub.preluv.core.common.formatRupiah
+import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.AvailabilityStatus
 import id.ac.ub.preluv.core.model.DistrictOption
 import id.ac.ub.preluv.core.model.MeasurementType
 import id.ac.ub.preluv.core.model.PhotoRole
+import id.ac.ub.preluv.core.session.PreLuvLanguage
 import id.ac.ub.preluv.ui.components.GlassCircleIconButton
 import id.ac.ub.preluv.ui.components.LiquidGlassFloatingNav
 import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
-import id.ac.ub.preluv.ui.components.PreLuvMetaChips
+import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.components.PreLuvNavTab
 import id.ac.ub.preluv.ui.components.PreLuvStatusPill
 import id.ac.ub.preluv.ui.components.PreLuvStatusTone
@@ -107,9 +100,11 @@ fun BuyerCatalogScreen(
     onDismissFeedback: () -> Unit,
 ) {
     val colors = PreLuvColors.current
-    val districtBadge = DistrictOption.displayLabel(
-        uiState.filterState.districtCode ?: uiState.currentDistrictCode ?: DistrictOption.LOWOKWARU.code,
-    )
+    val strings = PreLuvStrings.current
+    val districtBadge = uiState.filterState.districtCode
+        ?.takeIf { it.isNotBlank() }
+        ?.let { DistrictOption.displayLabel(it) }
+        ?: strings.allAreas
 
     Scaffold(
         containerColor = colors.background,
@@ -163,40 +158,19 @@ fun BuyerCatalogScreen(
                     horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = PreLuvSpacing.MinTouchTarget)
-                            .clip(RoundedCornerShape(PreLuvRadius.Pill))
-                            .clickable(onClick = onOpenTourGuide),
-                        shape = RoundedCornerShape(PreLuvRadius.Pill),
-                        color = colors.actionSelected,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                                contentDescription = "Panduan",
-                                tint = colors.actionSelectedFg,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = "Panduan",
-                                style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
-                                color = colors.actionSelectedFg,
-                            )
-                        }
-                    }
+                    GlassCircleIconButton(
+                        icon = PreLuvHairlineIcons.HelpCircle,
+                        contentDescription = strings.helpCenterLabel,
+                        onClick = onOpenTourGuide,
+                    )
 
                     GlassCircleIconButton(
                         icon = if (uiState.favorites.isNotEmpty()) {
-                            Icons.Filled.Favorite
+                            PreLuvHairlineIcons.HeartFilled
                         } else {
-                            Icons.Outlined.FavoriteBorder
+                            PreLuvHairlineIcons.Heart
                         },
-                        contentDescription = "Buka Favorit",
+                        contentDescription = strings.favoritesTitle,
                         onClick = onOpenFavorites,
                         iconTint = if (uiState.favorites.isNotEmpty()) colors.statusErrorFg else colors.textPrimary,
                     )
@@ -205,7 +179,7 @@ fun BuyerCatalogScreen(
 
             Spacer(modifier = Modifier.height(PreLuvSpacing.Sm))
 
-            // Search bar + Filter InkDark pill button
+            // Search bar + crisp rounded-10dp Filter action
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
@@ -214,12 +188,13 @@ fun BuyerCatalogScreen(
                 PreLuvTextField(
                     value = uiState.filterState.query,
                     onValueChange = onSearchQueryChange,
-                    placeholder = "Cari kemeja, jaket, flanel...",
+                    placeholder = strings.searchPlaceholder,
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Outlined.Search,
+                            imageVector = PreLuvHairlineIcons.Search,
                             contentDescription = null,
                             tint = colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     modifier = Modifier.weight(1f),
@@ -228,22 +203,22 @@ fun BuyerCatalogScreen(
                 Surface(
                     onClick = onOpenFilterSheet,
                     modifier = Modifier.defaultMinSize(minHeight = PreLuvSpacing.MinTouchTarget),
-                    shape = RoundedCornerShape(PreLuvRadius.Pill),
+                    shape = RoundedCornerShape(10.dp),
                     color = colors.inkDark,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Tune,
+                            imageVector = PreLuvHairlineIcons.Sliders,
                             contentDescription = null,
                             tint = colors.inkDarkFg,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Filter",
+                            text = strings.filter,
                             style = PreLuvTypography.Control,
                             color = colors.inkDarkFg,
                         )
@@ -253,13 +228,13 @@ fun BuyerCatalogScreen(
 
             Spacer(modifier = Modifier.height(PreLuvSpacing.Sm))
 
-            // Horizontal category chips
+            // Horizontal category segmented tiles
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
             ) {
                 item(key = "cat_all") {
                     BuyerFilterChip(
-                        label = "Semua",
+                        label = strings.allCategories,
                         selected = uiState.filterState.categoryId == null,
                         onClick = { onSelectCategory(null) },
                         solidEmeraldWhenSelected = true,
@@ -373,7 +348,7 @@ private fun CatalogProductCard(
                     modifier = Modifier.fillMaxSize(),
                 )
                 GlassCircleIconButton(
-                    icon = if (item.isFavorited) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    icon = if (item.isFavorited) PreLuvHairlineIcons.HeartFilled else PreLuvHairlineIcons.Heart,
                     contentDescription = if (item.isFavorited) "Hapus dari Favorit" else "Simpan ke Favorit",
                     onClick = onToggleFavorite,
                     iconTint = if (item.isFavorited) colors.statusErrorFg else colors.textPrimary,
@@ -419,13 +394,12 @@ private fun CatalogProductCard(
                 )
             }
 
-            PreLuvMetaChips(
-                items = listOf(
-                    item.product.sizeLabel,
-                    item.districtLabel,
-                    item.product.conditionCode,
-                ),
-                compact = true,
+            Text(
+                text = "${item.product.sizeLabel} · ${item.districtLabel} · ${item.product.conditionCode}",
+                style = PreLuvTypography.Caption,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -444,13 +418,15 @@ private fun BuyerEmptyCatalogState(
     bottomPadding: androidx.compose.ui.unit.Dp,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
+    val isEn = strings.language == PreLuvLanguage.EN
     val activeLabels = buildList {
-        if (filterState.query.isNotBlank()) add("Kata: ${filterState.query.trim()}")
+        if (filterState.query.isNotBlank()) add("\"${filterState.query.trim()}\"")
         filterState.categoryId?.let { id ->
             categories.firstOrNull { it.categoryId == id }?.label?.let { add(it) }
         }
         filterState.sizeFilterCode?.takeIf { it.isNotBlank() }?.let {
-            add("Ukuran ${it.uppercase()}")
+            add("${if (isEn) "Size" else "Ukuran"} ${it.uppercase()}")
         }
         filterState.districtCode?.takeIf { it.isNotBlank() }?.let {
             add(DistrictOption.displayLabel(it))
@@ -476,23 +452,28 @@ private fun BuyerEmptyCatalogState(
                 color = colors.surface,
                 border = BorderStroke(1.dp, colors.borderSubtle),
             ) {
-                Column(
-                    modifier = Modifier.padding(PreLuvSpacing.Md),
-                    verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PreLuvSpacing.Md, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Filter Aktif",
-                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textSecondary,
+                        text = activeLabels.joinToString(" · "),
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Medium),
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        activeLabels.forEach { label ->
-                            PreLuvStatusPill(text = label, tone = PreLuvStatusTone.Reserved)
-                        }
-                    }
+                    Spacer(modifier = Modifier.width(PreLuvSpacing.Sm))
+                    Text(
+                        text = strings.reset,
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
+                        color = colors.actionPrimary,
+                        modifier = Modifier.clickable(onClick = onResetFilters),
+                    )
                 }
             }
         }
@@ -542,24 +523,24 @@ private fun BuyerEmptyCatalogState(
                 }
 
                 Text(
-                    text = "Belum Ada Pakaian Cocok",
+                    text = strings.catalogEmptyTitle,
                     style = PreLuvTypography.SectionTitle,
                     color = colors.textPrimary,
                 )
                 Text(
-                    text = "Ubah rentang harga, ukuran, atau kecamatan agar hasil pencarian lebih luas.",
+                    text = strings.catalogEmptyBody,
                     style = PreLuvTypography.Caption,
                     color = colors.textSecondary,
                 )
 
                 PreLuvButton(
-                    text = "Reset Filter",
+                    text = if (isEn) "Reset Filters" else "Reset Filter",
                     onClick = onResetFilters,
                     variant = PreLuvButtonVariant.Primary,
                     fillMaxWidth = true,
                 )
                 PreLuvButton(
-                    text = "Ubah Filter",
+                    text = if (isEn) "Adjust Filters" else "Ubah Filter",
                     onClick = onOpenFilterSheet,
                     variant = PreLuvButtonVariant.Outline,
                     fillMaxWidth = true,
@@ -616,8 +597,8 @@ fun BuyerItemDetailScreen(
                             )
                         } else {
                             GlassCircleIconButton(
-                                icon = Icons.Outlined.ChatBubbleOutline,
-                                contentDescription = "Chat Penjual",
+                                icon = PreLuvHairlineIcons.Message,
+                                contentDescription = PreLuvStrings.current.openChat,
                                 onClick = { onOpenChat(detail.listingId) },
                             )
                             if (detail.product.swapEnabled) {
@@ -630,7 +611,7 @@ fun BuyerItemDetailScreen(
                             }
                             val isAvailable = detail.availabilityStatus == AvailabilityStatus.AVAILABLE
                             PreLuvButton(
-                                text = if (isAvailable) "Ajukan Tawaran" else detail.availabilityStatus.labelId,
+                                text = if (isAvailable) PreLuvStrings.current.makeOffer else detail.availabilityStatus.labelId,
                                 onClick = { onOpenOfferSheet(detail) },
                                 variant = PreLuvButtonVariant.Primary,
                                 enabled = isAvailable && !uiState.isSubmitting,
@@ -697,20 +678,20 @@ fun BuyerItemDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     GlassCircleIconButton(
-                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Kembali",
+                        icon = PreLuvHairlineIcons.ArrowLeft,
+                        contentDescription = PreLuvStrings.current.back,
                         onClick = onBack,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm)) {
                         GlassCircleIconButton(
-                            icon = if (detail.isFavorited) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = "Favorit",
+                            icon = if (detail.isFavorited) PreLuvHairlineIcons.HeartFilled else PreLuvHairlineIcons.Heart,
+                            contentDescription = PreLuvStrings.current.favoritesTitle,
                             onClick = { onToggleFavorite(detail.listingId) },
                             iconTint = if (detail.isFavorited) colors.statusErrorFg else colors.textPrimary,
                         )
                         GlassCircleIconButton(
                             icon = Icons.Outlined.Flag,
-                            contentDescription = "Laporkan Listing",
+                            contentDescription = "Laporkan Produk",
                             onClick = { onOpenReportSheet(detail) },
                         )
                     }
@@ -796,11 +777,10 @@ fun BuyerItemDetailScreen(
                     }
                 }
 
-                PreLuvMetaChips(
-                    items = listOf(
-                        detail.categoryLabel,
-                        DistrictOption.displayLabel(detail.product.districtCode),
-                    ),
+                Text(
+                    text = "${detail.categoryLabel} · ${DistrictOption.displayLabel(detail.product.districtCode)}",
+                    style = PreLuvTypography.Caption,
+                    color = colors.textSecondary,
                 )
 
                 // ITEM-3: Separated factory size_label vs measured cm rows
@@ -898,10 +878,22 @@ fun BuyerItemDetailScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(PreLuvSpacing.Sm))
-                        PreLuvStatusPill(
-                            text = "Foto Cacat",
-                            tone = PreLuvStatusTone.Dark,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Foto",
+                                style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Bold),
+                                color = colors.statusReservedFg,
+                            )
+                            Icon(
+                                imageVector = PreLuvHairlineIcons.ArrowRight,
+                                contentDescription = null,
+                                tint = colors.statusReservedFg,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
 
@@ -938,9 +930,10 @@ fun BuyerItemDetailScreen(
                             }
                         }
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            imageVector = PreLuvHairlineIcons.ChevronRight,
                             contentDescription = null,
                             tint = colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -1038,19 +1031,11 @@ fun BuyerDefectPhotoScreen(
                     .aspectRatio(1.1f),
             )
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PreLuvStatusPill(
-                    text = "Info dari penjual",
-                    tone = PreLuvStatusTone.Reserved,
-                )
-                PreLuvStatusPill(
-                    text = "Kondisi ${detail.product.conditionCode}",
-                    tone = PreLuvStatusTone.Available,
-                )
-            }
+            Text(
+                text = "Kondisi ${detail.product.conditionCode} · Info dari penjual",
+                style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textSecondary,
+            )
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -1087,13 +1072,17 @@ fun BuyerDefectPhotoScreen(
                             color = colors.textSecondary,
                         )
                     }
-                    val measurementChips = buildList {
+                    val measurementText = buildList {
                         add("Label ${detail.product.sizeLabel}")
                         detail.measurements.forEach { m ->
                             add("${MeasurementType.fromDb(m.measurementType).labelId} ${formatCmValue(m.valueCm)}")
                         }
-                    }
-                    PreLuvMetaChips(items = measurementChips, compact = true)
+                    }.joinToString(" · ")
+                    Text(
+                        text = measurementText,
+                        style = PreLuvTypography.Caption,
+                        color = colors.textSecondary,
+                    )
                 }
             }
         }
@@ -1116,17 +1105,19 @@ fun BuyerFavoritesScreen(
     onDismissFeedback: () -> Unit,
 ) {
     val colors = PreLuvColors.current
+    val strings = PreLuvStrings.current
 
     Scaffold(
         containerColor = colors.background,
         topBar = {
             BuyerTopHeader(
-                title = "Favorit Saya",
+                title = strings.favoritesTitle,
                 onBack = onBack,
                 trailingContent = {
-                    PreLuvStatusPill(
-                        text = "${uiState.favorites.size} Barang",
-                        tone = PreLuvStatusTone.Available,
+                    Text(
+                        text = "${uiState.favorites.size} item",
+                        style = PreLuvTypography.Caption.copy(fontWeight = FontWeight.Medium),
+                        color = colors.textSecondary,
                     )
                 },
             )
@@ -1228,12 +1219,10 @@ fun BuyerFavoritesScreen(
                                         style = PreLuvTypography.Control.copy(fontWeight = FontWeight.Bold),
                                         color = if (isSoldOrUnavailable) colors.statusClosedFg else colors.actionPrimary,
                                     )
-                                    PreLuvMetaChips(
-                                        items = listOf(
-                                            fav.product.sizeLabel,
-                                            DistrictOption.displayLabel(fav.product.districtCode),
-                                        ),
-                                        compact = true,
+                                    Text(
+                                        text = "${fav.product.sizeLabel} · ${DistrictOption.displayLabel(fav.product.districtCode)}",
+                                        style = PreLuvTypography.Caption,
+                                        color = colors.textSecondary,
                                     )
                                 }
                                 PreLuvStatusPill(
@@ -1254,10 +1243,10 @@ fun BuyerFavoritesScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 PreLuvButton(
-                                    text = "Hapus",
+                                    text = strings.delete,
                                     onClick = { onRemoveFavorite(fav.favoriteId, fav.listingId) },
                                     variant = PreLuvButtonVariant.Outline,
-                                    leadingIcon = Icons.Outlined.DeleteOutline,
+                                    leadingIcon = PreLuvHairlineIcons.Trash,
                                 )
                             }
                         }

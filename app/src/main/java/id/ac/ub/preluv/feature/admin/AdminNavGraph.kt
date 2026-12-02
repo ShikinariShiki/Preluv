@@ -12,13 +12,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import id.ac.ub.preluv.core.model.ModerationStatus
 import id.ac.ub.preluv.core.session.AuthSessionProvider
+import id.ac.ub.preluv.core.session.LocalAppPreferences
+import id.ac.ub.preluv.core.session.PendingAuthAction
+import id.ac.ub.preluv.core.session.UserPreferredMode
 import id.ac.ub.preluv.navigation.ModuleGraphContributor
 import id.ac.ub.preluv.navigation.PreLuvRoutes
 import id.ac.ub.preluv.navigation.navigateToBottomTab
 
 /**
- * Wires all 7 Modul 3 Admin & Safety screens and 5 overlays into PreLuvNavHost.
- * Designed for drop-in registration via PreLuvNavHost(..., adminGraphBuilder = AdminGraphContributor).
+ * Wires all Modul 3 Admin, Profile, and Safety screens and overlays into PreLuvNavHost.
  */
 val AdminGraphContributor: ModuleGraphContributor = { navController, sessionProvider ->
     buildAdminGraph(
@@ -47,6 +49,7 @@ fun NavGraphBuilder.buildAdminGraph(
                         sessionProvider.setPendingAction(pending)
                         navController.navigate(PreLuvRoutes.AUTH_WELCOME)
                     },
+                    onReselectCurrentTab = viewModel::refreshAll,
                 )
             },
             onOpenCategories = { navController.navigate(PreLuvRoutes.ADMIN_CATEGORIES) },
@@ -56,7 +59,11 @@ fun NavGraphBuilder.buildAdminGraph(
             onOpenAuth = { navController.navigate(PreLuvRoutes.AUTH_WELCOME) },
             onDismissFeedback = viewModel::dismissFeedback,
         )
-        AdminModuleOverlays(viewModel = viewModel, uiState = uiState)
+        AdminModuleOverlays(
+            viewModel = viewModel,
+            uiState = uiState,
+            onSignedOut = { navigateAfterSignOut(navController) },
+        )
     }
 
     composable(PreLuvRoutes.ADMIN_CATEGORIES) {
@@ -157,11 +164,11 @@ fun NavGraphBuilder.buildAdminGraph(
     composable(PreLuvRoutes.ACCOUNT_HOME) {
         val viewModel = rememberAdminViewModel(sessionProvider, repositoryOverride)
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+        val appPreferences = LocalAppPreferences.current
+        val prefsState by appPreferences.state.collectAsStateWithLifecycle()
 
-        AdminAccountAndBlocksScreen(
+        ProfileHomeScreen(
             uiState = uiState,
-            showBottomNav = true,
-            onBack = null,
             onNavigateTab = { tab ->
                 navController.navigateToBottomTab(
                     tab = tab,
@@ -173,15 +180,40 @@ fun NavGraphBuilder.buildAdminGraph(
                     },
                 )
             },
-            onOpenAdminDashboard = { navController.navigate(PreLuvRoutes.ADMIN_DASHBOARD) },
             onOpenAuth = { navController.navigate(PreLuvRoutes.AUTH_WELCOME) },
-            onSignOut = viewModel::signOut,
-            onOpenBlockDialog = { viewModel.openBlockAccountDialog() },
-            onUnblock = viewModel::unblockAccount,
+            onOpenManageProfile = viewModel::openManageProfileSheet,
+            onOpenSecurityAndBlocks = { navController.navigate(PreLuvRoutes.ADMIN_BLOCKS) },
+            onOpenNotifications = viewModel::openNotificationsSheet,
+            onOpenAbout = viewModel::openAboutPreLuvSheet,
+            onOpenThemePicker = viewModel::openThemePickerSheet,
+            onOpenCodAppointments = {
+                val target = if (prefsState.preferredMode == UserPreferredMode.SELLER &&
+                    navController.graph.findNode(PreLuvRoutes.SELLER_ORDERS) != null
+                ) {
+                    PreLuvRoutes.SELLER_ORDERS
+                } else {
+                    PreLuvRoutes.BUYER_CHAT_LIST
+                }
+                if (!uiState.isAuthenticated) {
+                    sessionProvider.setPendingAction(PendingAuthAction(targetRoute = target))
+                    navController.navigate(PreLuvRoutes.AUTH_WELCOME)
+                } else if (navController.graph.findNode(target) != null) {
+                    navController.navigate(target) {
+                        launchSingleTop = true
+                    }
+                }
+            },
+            onOpenHelpCenter = viewModel::openHelpCenterSheet,
+            onOpenAdminDashboard = { navController.navigate(PreLuvRoutes.ADMIN_DASHBOARD) },
             onOpenDeletionScreen = { navController.navigate(PreLuvRoutes.ADMIN_DELETION) },
+            onOpenSignOutConfirm = viewModel::openSignOutConfirmDialog,
             onDismissFeedback = viewModel::dismissFeedback,
         )
-        AdminModuleOverlays(viewModel = viewModel, uiState = uiState)
+        AdminModuleOverlays(
+            viewModel = viewModel,
+            uiState = uiState,
+            onSignedOut = { navigateAfterSignOut(navController) },
+        )
     }
 
     composable(PreLuvRoutes.ADMIN_BLOCKS) {
@@ -195,13 +227,21 @@ fun NavGraphBuilder.buildAdminGraph(
             onNavigateTab = {},
             onOpenAdminDashboard = { navController.navigate(PreLuvRoutes.ADMIN_DASHBOARD) },
             onOpenAuth = { navController.navigate(PreLuvRoutes.AUTH_WELCOME) },
-            onSignOut = viewModel::signOut,
+            onSignOut = {
+                viewModel.signOut {
+                    navigateAfterSignOut(navController)
+                }
+            },
             onOpenBlockDialog = { viewModel.openBlockAccountDialog() },
             onUnblock = viewModel::unblockAccount,
             onOpenDeletionScreen = { navController.navigate(PreLuvRoutes.ADMIN_DELETION) },
             onDismissFeedback = viewModel::dismissFeedback,
         )
-        AdminModuleOverlays(viewModel = viewModel, uiState = uiState)
+        AdminModuleOverlays(
+            viewModel = viewModel,
+            uiState = uiState,
+            onSignedOut = { navigateAfterSignOut(navController) },
+        )
     }
 
     composable(PreLuvRoutes.ADMIN_DELETION) {
@@ -215,6 +255,18 @@ fun NavGraphBuilder.buildAdminGraph(
             onDismissFeedback = viewModel::dismissFeedback,
         )
         AdminModuleOverlays(viewModel = viewModel, uiState = uiState)
+    }
+}
+
+private fun navigateAfterSignOut(navController: NavHostController) {
+    val destination = if (navController.graph.findNode(PreLuvRoutes.ONBOARDING) != null) {
+        PreLuvRoutes.ONBOARDING
+    } else {
+        PreLuvRoutes.AUTH_WELCOME
+    }
+    navController.navigate(destination) {
+        popUpTo(0) { inclusive = true }
+        launchSingleTop = true
     }
 }
 
@@ -240,9 +292,11 @@ private fun AdminModuleOverlays(
     viewModel: AdminViewModel,
     uiState: AdminUiState,
     onModerationCompleted: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
 ) {
     AdminOverlayHost(
         overlay = uiState.overlay,
+        uiState = uiState,
         isSubmitting = uiState.isSubmitting,
         onDismiss = viewModel::closeOverlay,
         onUpdateCategoryForm = viewModel::updateCategoryForm,
@@ -255,5 +309,9 @@ private fun AdminModuleOverlays(
         onSelectBlockTarget = viewModel::selectBlockTarget,
         onConfirmBlockAccount = viewModel::confirmBlockAccount,
         onConfirmDeletionRequest = viewModel::confirmDeletionRequest,
+        onUpdateManageProfile = viewModel::updateManageProfileForm,
+        onSaveManageProfile = viewModel::saveManageProfile,
+        onToggleNotification = viewModel::toggleNotificationSetting,
+        onConfirmSignOut = { viewModel.signOut(onSignedOut = onSignedOut) },
     )
 }

@@ -22,6 +22,8 @@ data class AuthUiState(
     val loginPassword: String = "",
     val loginEmailError: String? = null,
     val loginPasswordError: String? = null,
+    val signUpFirstName: String = "",
+    val signUpLastName: String = "",
     val signUpName: String = "",
     val signUpEmail: String = "",
     val signUpPassword: String = "",
@@ -42,6 +44,7 @@ data class AuthUiState(
     val pendingActionWarning: String? = null,
     val session: AuthSessionState = AuthSessionState(),
     val isSupabaseConfigured: Boolean = false,
+    val googleWebClientId: String = "",
 )
 
 sealed interface AuthNavigationEvent {
@@ -55,8 +58,8 @@ sealed interface AuthNavigationEvent {
 }
 
 /**
- * Coordinates Onboarding, Welcome Gateway (AUTH-0), Email Sign-In/Sign-Up (AUTH-1),
- * and Expired Link / Pending Action Recovery (AUTH-2) with UDF + StateFlow.
+ * Coordinates Onboarding, Pic 1 Create Account, Email Sign-In, Native Google Credential Manager,
+ * and Expired Link / Pending Action Recovery with UDF + StateFlow.
  */
 class AuthViewModel(
     private val repository: AuthRepository,
@@ -69,6 +72,7 @@ class AuthViewModel(
             pendingAction = sessionProvider.sessionState.value.pendingAction,
             recoveryEmail = sessionProvider.sessionState.value.email.orEmpty(),
             isSupabaseConfigured = repository.isSupabaseConfigured,
+            googleWebClientId = repository.googleWebClientId,
         ),
     )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -113,9 +117,42 @@ class AuthViewModel(
         }
     }
 
+    fun onSignUpFirstNameChange(value: String) {
+        _uiState.update { current ->
+            val combined = buildFullName(value, current.signUpLastName)
+            current.copy(
+                signUpFirstName = value,
+                signUpName = combined,
+                signUpNameError = null,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun onSignUpLastNameChange(value: String) {
+        _uiState.update { current ->
+            val combined = buildFullName(current.signUpFirstName, value)
+            current.copy(
+                signUpLastName = value,
+                signUpName = combined,
+                signUpNameError = null,
+                errorMessage = null,
+            )
+        }
+    }
+
     fun onSignUpNameChange(value: String) {
+        val parts = value.trim().split(" ", limit = 2)
+        val first = parts.getOrNull(0).orEmpty()
+        val last = parts.getOrNull(1).orEmpty()
         _uiState.update {
-            it.copy(signUpName = value, signUpNameError = null, errorMessage = null)
+            it.copy(
+                signUpFirstName = first,
+                signUpLastName = last,
+                signUpName = value,
+                signUpNameError = null,
+                errorMessage = null,
+            )
         }
     }
 
@@ -157,6 +194,25 @@ class AuthViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    fun setGoogleLoading(loading: Boolean) {
+        _uiState.update { it.copy(isGoogleLoading = loading, errorMessage = if (loading) null else it.errorMessage) }
+    }
+
+    fun onGoogleCredentialOutcome(outcome: GoogleCredentialOutcome) {
+        when (outcome) {
+            is GoogleCredentialOutcome.Success -> {
+                triggerGoogleSignIn(idToken = outcome.idToken, nonce = outcome.rawNonce)
+            }
+            GoogleCredentialOutcome.Cancelled -> {
+                awaitingOAuthCallback = false
+                _uiState.update { it.copy(isGoogleLoading = false) }
+            }
+            is GoogleCredentialOutcome.FallbackToOAuth -> {
+                triggerGoogleSignIn(idToken = null, nonce = null)
+            }
+        }
+    }
+
     fun submitEmailSignIn() {
         val current = _uiState.value
         val emailCheck = AuthValidation.validateEmail(current.loginEmail)
@@ -196,7 +252,9 @@ class AuthViewModel(
 
     fun submitEmailSignUp() {
         val current = _uiState.value
-        val nameError = AuthValidation.validateFullName(current.signUpName)
+        val combinedName = buildFullName(current.signUpFirstName, current.signUpLastName)
+            .ifBlank { current.signUpName.trim() }
+        val nameError = AuthValidation.validateFullName(combinedName)
         val emailCheck = AuthValidation.validateEmail(current.signUpEmail)
         val passwordCheck = AuthValidation.validateSignUpPassword(current.signUpPassword)
 
@@ -220,7 +278,7 @@ class AuthViewModel(
                 )
             }
             val result = repository.signUpWithEmail(
-                fullName = current.signUpName,
+                fullName = combinedName,
                 email = current.signUpEmail,
                 password = current.signUpPassword,
             )
@@ -250,10 +308,13 @@ class AuthViewModel(
         }
     }
 
-    fun triggerGoogleSignIn(idToken: String? = null) {
+    fun triggerGoogleSignIn(
+        idToken: String? = null,
+        nonce: String? = null,
+    ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isGoogleLoading = true, errorMessage = null) }
-            val result = repository.signInWithGoogle(idToken)
+            val result = repository.signInWithGoogle(idToken = idToken, nonce = nonce)
             result.fold(
                 onSuccess = { outcome ->
                     _uiState.update { it.copy(isGoogleLoading = false) }
@@ -317,7 +378,7 @@ class AuthViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = err.message ?: "Gagal mengirim ulang tautan pemulihan.",
+                            errorMessage = err.message ?: "Gagal mengirim ulang link pemulihan.",
                         )
                     }
                 },
@@ -361,7 +422,7 @@ class AuthViewModel(
                         it.copy(
                             isCheckingPendingListing = false,
                             pendingActionWarning = err.message
-                                ?: "Listing tujuan sudah tidak ditemukan atau dihapus.",
+                                ?: "Barang tujuan sudah tidak ditemukan atau dihapus.",
                         )
                     }
                 },
@@ -414,7 +475,7 @@ class AuthViewModel(
                                 isCheckingPendingListing = false,
                                 pendingListingPreview = preview,
                                 pendingActionWarning = preview.warningMessage
-                                    ?: "Listing sudah tidak tersedia.",
+                                    ?: "Barang sudah tidak tersedia.",
                             )
                         }
                     }
@@ -424,7 +485,7 @@ class AuthViewModel(
                         it.copy(
                             isCheckingPendingListing = false,
                             pendingActionWarning = err.message
-                                ?: "Gagal memeriksa ketersediaan listing.",
+                                ?: "Gagal memeriksa ketersediaan barang.",
                         )
                     }
                 },
@@ -442,7 +503,7 @@ class AuthViewModel(
                 if (preview == null || !preview.isAvailable) {
                     val warning = preview?.warningMessage
                         ?: previewResult.exceptionOrNull()?.message
-                        ?: "Listing pada aksi sebelumnya sudah tidak tersedia."
+                        ?: "Barang pada aksi sebelumnya sudah tidak tersedia."
                     _uiState.update {
                         it.copy(
                             pendingListingPreview = preview,
@@ -455,21 +516,15 @@ class AuthViewModel(
             }
         }
 
-        if (session.homeDistrictCode.isNullOrBlank()) {
-            _events.emit(AuthNavigationEvent.NavigateTo(PreLuvRoutes.DISTRICT_PICKER))
-            return
-        }
-
-        val consumed = sessionProvider.consumePendingAction()
-        val destination = consumed?.targetRoute ?: PreLuvRoutes.BUYER_HOME
-        _events.emit(
-            AuthNavigationEvent.NavigateTo(
-                route = destination,
-                popUpToRoute = PreLuvRoutes.ONBOARDING,
-                inclusive = true,
-            ),
-        )
+        // Always transition smoothly into the welcoming Account Setup screen so new accounts
+        // pick role + Malang area, and returning accounts can confirm or change their saved area.
+        _events.emit(AuthNavigationEvent.NavigateTo(PreLuvRoutes.DISTRICT_PICKER))
     }
+
+    private fun buildFullName(firstName: String, lastName: String): String =
+        listOf(firstName.trim(), lastName.trim())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
 
     companion object {
         fun factory(

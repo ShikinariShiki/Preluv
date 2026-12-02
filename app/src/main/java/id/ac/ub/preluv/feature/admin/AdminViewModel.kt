@@ -29,7 +29,9 @@ class AdminViewModel(
                         isAuthenticated = session.isAuthenticated,
                         isAdmin = session.isAdmin,
                         currentUserId = session.userId,
-                        currentDisplayName = session.displayName?.takeIf { it.isNotBlank() } ?: "Kak Kevin",
+                        currentDisplayName = session.displayName?.takeIf { it.isNotBlank() }
+                            ?: session.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                            ?: "Pengguna PreLuv",
                         currentEmail = session.email.orEmpty(),
                         currentDistrictCode = session.homeDistrictCode,
                     )
@@ -551,12 +553,119 @@ class AdminViewModel(
         }
     }
 
-    fun signOut() {
+    fun openManageProfileSheet() {
+        val current = _uiState.value
+        _uiState.update {
+            it.copy(
+                overlay = AdminOverlayState.ManageProfileSheet(
+                    displayName = if (current.isAuthenticated) current.currentDisplayName else "",
+                    districtCode = current.currentDistrictCode ?: "lowokwaru",
+                ),
+            )
+        }
+    }
+
+    fun updateManageProfileForm(
+        displayName: String? = null,
+        districtCode: String? = null,
+    ) {
+        _uiState.update { state ->
+            val sheet = state.overlay as? AdminOverlayState.ManageProfileSheet ?: return@update state
+            state.copy(
+                overlay = sheet.copy(
+                    displayName = displayName ?: sheet.displayName,
+                    districtCode = districtCode ?: sheet.districtCode,
+                    validationError = null,
+                ),
+            )
+        }
+    }
+
+    fun saveManageProfile() {
+        val sheet = _uiState.value.overlay as? AdminOverlayState.ManageProfileSheet ?: return
+        val cleanName = sheet.displayName.trim()
+        if (cleanName.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    overlay = sheet.copy(validationError = "Nama tampilan tidak boleh kosong."),
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            repository.updateOwnProfile(
+                displayName = cleanName,
+                homeDistrictCode = sheet.districtCode,
+            ).onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        currentDisplayName = cleanName,
+                        currentDistrictCode = sheet.districtCode,
+                        overlay = AdminOverlayState.None,
+                        feedbackMessage = "Profil berhasil diperbarui.",
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        overlay = sheet.copy(
+                            validationError = err.message ?: "Gagal memperbarui profil.",
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun openThemePickerSheet() {
+        _uiState.update { it.copy(overlay = AdminOverlayState.ThemePickerSheet) }
+    }
+
+    fun openNotificationsSheet() {
+        _uiState.update { it.copy(overlay = AdminOverlayState.NotificationsSheet) }
+    }
+
+    fun toggleNotificationSetting(
+        codUpdates: Boolean? = null,
+        chatAlerts: Boolean? = null,
+        offerAlerts: Boolean? = null,
+    ) {
+        _uiState.update { current ->
+            current.copy(
+                codNotifEnabled = codUpdates ?: current.codNotifEnabled,
+                chatNotifEnabled = chatAlerts ?: current.chatNotifEnabled,
+                offerNotifEnabled = offerAlerts ?: current.offerNotifEnabled,
+            )
+        }
+    }
+
+    fun openAboutPreLuvSheet() {
+        _uiState.update { it.copy(overlay = AdminOverlayState.AboutPreLuvSheet) }
+    }
+
+    fun openHelpCenterSheet() {
+        _uiState.update { it.copy(overlay = AdminOverlayState.HelpCenterSheet) }
+    }
+
+    fun openSignOutConfirmDialog() {
+        _uiState.update { it.copy(overlay = AdminOverlayState.SignOutConfirm) }
+    }
+
+    fun signOut(onSignedOut: () -> Unit = {}) {
         viewModelScope.launch {
             sessionProvider.signOut()
             _uiState.update {
-                it.copy(feedbackMessage = "Sesi akun telah keluar.")
+                it.copy(
+                    overlay = AdminOverlayState.None,
+                    feedbackMessage = null,
+                    errorMessage = null,
+                )
             }
+            onSignedOut()
         }
     }
 

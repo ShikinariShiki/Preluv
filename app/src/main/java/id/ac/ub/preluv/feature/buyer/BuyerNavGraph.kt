@@ -71,6 +71,7 @@ fun NavGraphBuilder.buildBuyerGraph(
                         sessionProvider.setPendingAction(pending)
                         navController.navigate(PreLuvRoutes.AUTH_WELCOME)
                     },
+                    onReselectCurrentTab = viewModel::refreshAll,
                 )
             },
             onDismissFeedback = viewModel::dismissFeedback,
@@ -178,6 +179,7 @@ fun NavGraphBuilder.buildBuyerGraph(
                         sessionProvider.setPendingAction(pending)
                         navController.navigate(PreLuvRoutes.AUTH_WELCOME)
                     },
+                    onReselectCurrentTab = viewModel::refreshAll,
                 )
             },
             onDismissFeedback = viewModel::dismissFeedback,
@@ -214,6 +216,7 @@ fun NavGraphBuilder.buildBuyerGraph(
                         sessionProvider.setPendingAction(pending)
                         navController.navigate(PreLuvRoutes.AUTH_WELCOME)
                     },
+                    onReselectCurrentTab = viewModel::refreshAll,
                 )
             },
             onDismissFeedback = viewModel::dismissFeedback,

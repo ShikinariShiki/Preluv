@@ -97,6 +97,11 @@ interface AdminRepository {
      */
     suspend fun submitDeletionRequest(): Result<DeletionRequestDto>
 
+    suspend fun updateOwnProfile(
+        displayName: String,
+        homeDistrictCode: String?,
+    ): Result<Unit> = Result.success(Unit)
+
     fun resolvePhotoUrl(objectPath: String): String?
 }
 
@@ -152,6 +157,12 @@ interface AdminDataSource {
         userId: String,
         impactSnapshot: DeletionImpactSnapshot,
     ): DeletionRequestDto
+
+    suspend fun updateOwnProfile(
+        userId: String,
+        displayName: String,
+        homeDistrictCode: String?,
+    ) {}
 
     fun resolvePhotoUrl(objectPath: String): String?
 }
@@ -415,6 +426,22 @@ class SupabaseAdminDataSource(
                 select()
             }
             .decodeSingle()
+
+    override suspend fun updateOwnProfile(
+        userId: String,
+        displayName: String,
+        homeDistrictCode: String?,
+    ) {
+        client.from("profiles")
+            .update({
+                set("display_name", displayName)
+                if (!homeDistrictCode.isNullOrBlank()) {
+                    set("home_district_code", homeDistrictCode)
+                }
+            }) {
+                filter { eq("user_id", userId) }
+            }
+    }
 
     override fun resolvePhotoUrl(objectPath: String): String? {
         if (objectPath.startsWith("http://") || objectPath.startsWith("https://")) {
@@ -1056,6 +1083,24 @@ class DefaultAdminRepository(
                 throw ex
             }
         }
+    }
+
+    override suspend fun updateOwnProfile(
+        displayName: String,
+        homeDistrictCode: String?,
+    ): Result<Unit> = runCatching {
+        val userId = requireAuthenticatedUserId()
+        val trimmedName = displayName.trim()
+        require(trimmedName.isNotEmpty()) { "Nama tampilan wajib diisi." }
+        dataSource.updateOwnProfile(
+            userId = userId,
+            displayName = trimmedName,
+            homeDistrictCode = homeDistrictCode,
+        )
+        sessionProvider.updateLocalProfile(
+            displayName = trimmedName,
+            homeDistrictCode = homeDistrictCode,
+        )
     }
 
     override fun resolvePhotoUrl(objectPath: String): String? =
