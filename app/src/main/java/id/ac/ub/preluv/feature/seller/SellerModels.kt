@@ -158,3 +158,44 @@ data class SellerHeaderInfo(
     val districtLabel: String = "",
     val listingCount: Int = 0,
 )
+
+/**
+ * Representasi satu tawaran masuk pada layar "Tawaran Masuk" penjual.
+ */
+data class SellerOfferItem(
+    val offerId: String,
+    val conversationId: String,
+    val listingId: String,
+    val productTitle: String,
+    val productPriceIdr: Int,
+    val productAvailabilityStatus: String,
+    val buyerId: String,
+    val buyerName: String,
+    val buyerDistrictLabel: String,
+    val amountIdr: Int,
+    val meetingAt: String,
+    val meetingPlace: String,
+    val status: String,
+    val createdAt: String? = null,
+)
+
+/**
+ * Representasi satu pesanan COD aktif atau selesai pada layar "Kelola Pesanan" penjual.
+ */
+data class SellerOrderItem(
+    val agreementId: String,
+    val offerId: String,
+    val listingId: String,
+    val productTitle: String,
+    val productDistrictLabel: String,
+    val productSizeLabel: String,
+    val productConditionLabel: String,
+    val productAvailabilityStatus: String,
+    val buyerId: String,
+    val buyerName: String,
+    val agreedPriceIdr: Int,
+    val meetingAt: String,
+    val meetingPlace: String,
+    val status: String,
+    val coverPhotoUrl: String? = null,
+)

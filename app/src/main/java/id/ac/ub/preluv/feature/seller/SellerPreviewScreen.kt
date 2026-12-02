@@ -533,9 +533,14 @@ fun SellerPreviewScreen(
                             // Tombol Ya, Terbitkan (Hijau Tua Presisi PNG)
                             Surface(
                                 onClick = {
-                                    showPublishConfirmDialog = false
-                                    viewModel?.publishCurrentListing()
-                                    onNext()
+                                    if (!formState.isPublishing) {
+                                        showPublishConfirmDialog = false
+                                        if (viewModel != null) {
+                                            viewModel.publishCurrentListing(onSuccess = onNext)
+                                        } else {
+                                            onNext()
+                                        }
+                                    }
                                 },
                                 shape = RoundedCornerShape(PreLuvRadius.Pill),
                                 color = Color(0xFF0F6E56),
@@ -548,7 +553,7 @@ fun SellerPreviewScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "Ya, Terbitkan",
+                                        text = if (formState.isPublishing) "Menerbitkan..." else "Ya, Terbitkan",
                                         style = PreLuvTypography.Control.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,

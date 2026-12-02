@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +80,7 @@ fun SellerPhotoUploadScreen(
     viewModel: SellerViewModel? = null,
 ) {
     val colors = PreLuvColors.current
+    val context = LocalContext.current
     val uiState = viewModel?.uiState?.collectAsState()?.value
     var localFormState by remember { mutableStateOf(SellerListingFormState()) }
     val formState = uiState?.formState ?: localFormState
@@ -87,11 +89,24 @@ fun SellerPhotoUploadScreen(
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        uri?.toString()?.let { selectedUri ->
+        uri?.let { pickedUri ->
+            val selectedUri = pickedUri.toString()
             pendingRole?.let { role ->
-                viewModel?.setPhotoLocalUri(role, selectedUri)
-                viewModel?.updatePhotoSlotStatus(role, UploadSlotStatus.Uploaded)
-                if (viewModel == null) {
+                if (viewModel != null) {
+                    val bytes = runCatching {
+                        context.contentResolver.openInputStream(pickedUri)?.use { it.readBytes() }
+                    }.getOrNull()
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        viewModel.uploadPhotoSlot(role, selectedUri, bytes)
+                    } else {
+                        viewModel.setPhotoLocalUri(role, selectedUri)
+                        viewModel.updatePhotoSlotStatus(
+                            role = role,
+                            status = UploadSlotStatus.Failed,
+                            errorMessage = "Gagal membaca berkas foto. Silakan pilih ulang.",
+                        )
+                    }
+                } else {
                     val updated = formState.photoSlots.toMutableMap()
                     val existing = updated[role] ?: PhotoSlotState(role = role)
                     updated[role] = existing.copy(
@@ -118,8 +133,15 @@ fun SellerPhotoUploadScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PreLuvButton(
-                    text = "Simpan Draf",
-                    onClick = onBack,
+                    text = if (formState.isSavingDraft) "Menyimpan..." else "Simpan Draf",
+                    onClick = {
+                        if (viewModel != null) {
+                            viewModel.saveDraft(onComplete = onBack)
+                        } else {
+                            onBack()
+                        }
+                    },
+                    enabled = !formState.isSavingDraft,
                     variant = PreLuvButtonVariant.Outline,
                     modifier = Modifier.weight(1f),
                 )

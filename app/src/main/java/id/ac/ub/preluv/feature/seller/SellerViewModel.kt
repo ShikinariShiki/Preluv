@@ -19,30 +19,23 @@ import kotlinx.coroutines.launch
 
 /**
  * UI State terpadu untuk modul Seller PreLuv.
- * Mengintegrasikan data katalog produk, tab filter, dan state form 3 langkah.
+ * Mengintegrasikan data katalog produk, tab filter, form 3 langkah, tawaran masuk, dan pesanan COD.
  */
 data class SellerUiState(
     val isLoading: Boolean = false,
+    val isSubmittingAction: Boolean = false,
     val categories: List<CategoryDto> = emptyList(),
     val listings: List<ProductDto> = emptyList(),
-    val listingPhotosMap: Map<String, String> = emptyMap(), // listingId -> cover photo uri/path
+    val listingPhotosMap: Map<String, String> = emptyMap(),
+    val incomingOffers: List<SellerOfferItem> = emptyList(),
+    val codOrders: List<SellerOrderItem> = emptyList(),
     val errorMessage: String? = null,
-
-    // Tab filter Produk Saya (Tersedia, Dipesan, Draf, Terjual)
+    val actionMessage: String? = null,
     val selectedTab: SellerTabFilter = SellerTabFilter.TERSEDIA,
-
-    // Header info penjual (Rizqi, Lowokwaru, 3 Listing)
     val headerInfo: SellerHeaderInfo = SellerHeaderInfo(),
-
-    // State form alur jual pakaian 3 langkah
     val formState: SellerListingFormState = SellerListingFormState(),
-
-    // Langkah aktif pada form (1: Jenis & Kondisi, 2: Ukuran cm, 3: Foto)
     val currentStep: Int = 1,
 ) {
-    /**
-     * Daftar produk yang difilter berdasarkan tab aktif.
-     */
     val filteredListings: List<ProductDto>
         get() = listings.filter { product ->
             product.availabilityStatus.equals(selectedTab.availabilityStatus.dbValue, ignoreCase = true)
@@ -50,42 +43,58 @@ data class SellerUiState(
 }
 
 class SellerViewModel(
-    private val repository: SellerRepository,
+    private val repository: SellerDataSource,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SellerUiState())
     val uiState: StateFlow<SellerUiState> = _uiState.asStateFlow()
 
+    // Simpan byte foto per slot di memori sesi agar tombol "Coba Lagi" dapat mengunggah ulang tanpa pilih ulang galeri.
+    private val pendingPhotoBytes = mutableMapOf<PhotoRole, ByteArray>()
+
     init {
         loadSellerData()
     }
 
-    // ==========================================
-    // FUNGSI LAMA (DIPERTAHANKAN)
-    // ==========================================
-
     fun loadSellerData() {
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(isLoading = true, errorMessage = null)
-            }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
+            val profileResult = repository.fetchMyProfile()
             val categoriesResult = repository.fetchActiveCategories()
-            val listingsResult = repository.fetchMyListings()
+            val listingsResult = repository.fetchMyListingsWithPhotos()
+            val offersResult = repository.fetchIncomingOffers()
+            val ordersResult = repository.fetchSellerOrders()
 
+            val profile = profileResult.getOrNull()
             val fetchedCategories = categoriesResult.getOrDefault(emptyList())
-            val fetchedListings = listingsResult.getOrNull()
+            val snapshot = listingsResult.getOrNull()
+            val fetchedOffers = offersResult.getOrDefault(_uiState.value.incomingOffers)
+            val fetchedOrders = ordersResult.getOrDefault(_uiState.value.codOrders)
 
             _uiState.update { current ->
-                val initialListings = fetchedListings ?: if (current.listings.isEmpty()) defaultDemoListings() else current.listings
+                val resolvedListings = snapshot?.listings ?: current.listings
+                val resolvedPhotos = snapshot?.coverPhotoUrls ?: current.listingPhotosMap
+                val sellerName = profile?.displayName?.ifBlank { current.headerInfo.sellerName }
+                    ?: current.headerInfo.sellerName
+                val districtLabel = profile?.homeDistrictCode?.let { DistrictOption.displayLabel(it) }
+                    ?.ifBlank { current.headerInfo.districtLabel }
+                    ?: current.headerInfo.districtLabel
+
                 current.copy(
                     isLoading = false,
-                    categories = fetchedCategories,
-                    listings = initialListings,
-                    headerInfo = current.headerInfo.copy(
-                        listingCount = initialListings.size
+                    categories = fetchedCategories.ifEmpty { current.categories },
+                    listings = resolvedListings,
+                    listingPhotosMap = resolvedPhotos,
+                    incomingOffers = fetchedOffers,
+                    codOrders = fetchedOrders,
+                    headerInfo = SellerHeaderInfo(
+                        sellerName = sellerName,
+                        districtLabel = districtLabel,
+                        listingCount = resolvedListings.size,
                     ),
-                    errorMessage = if (fetchedListings != null) null else categoriesResult.exceptionOrNull()?.message,
+                    errorMessage = listingsResult.exceptionOrNull()?.message
+                        ?: categoriesResult.exceptionOrNull()?.message,
                 )
             }
         }
@@ -93,37 +102,47 @@ class SellerViewModel(
 
     fun refreshListings() {
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(isLoading = true, errorMessage = null)
-            }
-
-            val result = repository.fetchMyListings()
-
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val snapshotResult = repository.fetchMyListingsWithPhotos()
             _uiState.update { current ->
-                val updatedListings = result.getOrDefault(current.listings)
+                val snapshot = snapshotResult.getOrNull()
+                val updatedListings = snapshot?.listings ?: current.listings
                 current.copy(
                     isLoading = false,
                     listings = updatedListings,
-                    headerInfo = current.headerInfo.copy(
-                        listingCount = updatedListings.size
-                    ),
-                    errorMessage = result.exceptionOrNull()?.message,
+                    listingPhotosMap = snapshot?.coverPhotoUrls ?: current.listingPhotosMap,
+                    headerInfo = current.headerInfo.copy(listingCount = updatedListings.size),
+                    errorMessage = snapshotResult.exceptionOrNull()?.message,
+                )
+            }
+        }
+    }
+
+    fun loadOrdersAndOffers() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val offersResult = repository.fetchIncomingOffers()
+            val ordersResult = repository.fetchSellerOrders()
+            _uiState.update { current ->
+                current.copy(
+                    isLoading = false,
+                    incomingOffers = offersResult.getOrDefault(current.incomingOffers),
+                    codOrders = ordersResult.getOrDefault(current.codOrders),
+                    errorMessage = offersResult.exceptionOrNull()?.message
+                        ?: ordersResult.exceptionOrNull()?.message,
                 )
             }
         }
     }
 
     // ==========================================
-    // PENGELOLAAN TAB PRODUK SAYA & GUARD
+    // PENGELOLAAN TAB PRODUK SAYA & GUARD SELL-3
     // ==========================================
 
     fun selectTab(tab: SellerTabFilter) {
         _uiState.update { it.copy(selectedTab = tab) }
     }
 
-    /**
-     * Guard SELL-3: Menolak perubahan atau pengeditan listing jika pakaian sedang berstatus 'reserved'.
-     */
     fun canEditListing(product: ProductDto): Boolean {
         if (product.availabilityStatus.equals(AvailabilityStatus.RESERVED.dbValue, ignoreCase = true)) {
             _uiState.update {
@@ -134,9 +153,6 @@ class SellerViewModel(
         return true
     }
 
-    /**
-     * Guard SELL-3: Menolak pengarsipan listing jika pakaian sedang berstatus 'reserved'.
-     */
     fun canArchiveListing(product: ProductDto): Boolean {
         if (product.availabilityStatus.equals(AvailabilityStatus.RESERVED.dbValue, ignoreCase = true)) {
             _uiState.update {
@@ -147,10 +163,6 @@ class SellerViewModel(
         return true
     }
 
-    /**
-     * Mengarsipkan listing pakaian secara lokal pada state.
-     * Status pakaian diubah menjadi ARCHIVED dan tab filter diarahkan ke Draf jika diinginkan.
-     */
     fun archiveListing(product: ProductDto): Boolean {
         if (!canArchiveListing(product)) return false
         _uiState.update { current ->
@@ -161,14 +173,18 @@ class SellerViewModel(
                     item
                 }
             }
-            current.copy(listings = updated)
+            current.copy(listings = updated, actionMessage = "Listing berhasil diarsipkan.")
+        }
+        viewModelScope.launch {
+            repository.updateListingStatus(product.listingId, AvailabilityStatus.ARCHIVED)
+                .onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Gagal mengarsipkan listing di server.") }
+                    refreshListings()
+                }
         }
         return true
     }
 
-    /**
-     * Mengaktifkan kembali listing pakaian dari arsip/draf ke status AVAILABLE (Tersedia).
-     */
     fun restoreListing(product: ProductDto) {
         _uiState.update { current ->
             val updated = current.listings.map { item ->
@@ -181,12 +197,24 @@ class SellerViewModel(
             current.copy(
                 listings = updated,
                 selectedTab = SellerTabFilter.TERSEDIA,
+                actionMessage = "Listing diaktifkan kembali.",
             )
+        }
+        viewModelScope.launch {
+            repository.updateListingStatus(product.listingId, AvailabilityStatus.AVAILABLE)
+                .onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Gagal mengaktifkan listing di server.") }
+                    refreshListings()
+                }
         }
     }
 
     fun clearErrorMessage() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun clearActionMessage() {
+        _uiState.update { it.copy(actionMessage = null) }
     }
 
     // ==========================================
@@ -214,17 +242,42 @@ class SellerViewModel(
     }
 
     fun resetForm() {
+        pendingPhotoBytes.clear()
         _uiState.update {
             it.copy(
                 formState = SellerListingFormState(listingId = UUID.randomUUID().toString()),
                 currentStep = 1,
+                errorMessage = null,
             )
         }
     }
 
-    /**
-     * Memuat data produk yang sudah ada ke dalam form untuk diedit, dengan proteksi SELL-3 lock.
-     */
+    fun loadProductForEditById(
+        listingId: String,
+        fallbackProduct: ProductDto? = null,
+    ) {
+        if (fallbackProduct != null) {
+            if (!loadProductForEdit(fallbackProduct)) return
+        }
+        viewModelScope.launch {
+            repository.fetchListingEditDetail(listingId)
+                .onSuccess { detail ->
+                    if (detail != null) {
+                        loadProductForEdit(
+                            product = detail.product,
+                            measurements = detail.measurements,
+                            photos = detail.photos,
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    if (fallbackProduct == null) {
+                        _uiState.update { it.copy(errorMessage = err.message ?: "Gagal memuat detail listing.") }
+                    }
+                }
+        }
+    }
+
     fun loadProductForEdit(
         product: ProductDto,
         measurements: List<ListingMeasurementDto> = emptyList(),
@@ -236,19 +289,19 @@ class SellerViewModel(
 
         val chestMeasurement = measurements.firstOrNull {
             it.measurementType.equals(MeasurementType.CHEST_WIDTH.dbValue, ignoreCase = true)
-        }?.valueCm?.toString() ?: ""
+        }?.valueCm?.let(::formatCmValue) ?: ""
 
         val topMeasurement = measurements.firstOrNull {
             it.measurementType.equals(MeasurementType.TOP_LENGTH.dbValue, ignoreCase = true)
-        }?.valueCm?.toString() ?: ""
+        }?.valueCm?.let(::formatCmValue) ?: ""
 
         val waistMeasurement = measurements.firstOrNull {
             it.measurementType.equals(MeasurementType.WAIST_CIRC.dbValue, ignoreCase = true)
-        }?.valueCm?.toString() ?: ""
+        }?.valueCm?.let(::formatCmValue) ?: ""
 
         val bottomMeasurement = measurements.firstOrNull {
             it.measurementType.equals(MeasurementType.BOTTOM_LENGTH.dbValue, ignoreCase = true)
-        }?.valueCm?.toString() ?: ""
+        }?.valueCm?.let(::formatCmValue) ?: ""
 
         val matchedCategory = _uiState.value.categories.firstOrNull { it.categoryId == product.categoryId }
         val matchedCondition = SellerConditionOption.fromCode(product.conditionCode)
@@ -260,6 +313,7 @@ class SellerViewModel(
             val role = PhotoRole.fromDb(photo.photoRole)
             initialPhotoSlots[role] = PhotoSlotState(
                 role = role,
+                localUri = repository.resolvePhotoUrl(photo.objectPath),
                 remoteObjectPath = photo.objectPath,
                 uploadStatus = UploadSlotStatus.Uploaded,
             )
@@ -297,19 +351,19 @@ class SellerViewModel(
 
     fun updateTitle(title: String) {
         _uiState.update { current ->
-            current.copy(formState = current.formState.copy(title = title))
+            current.copy(formState = current.formState.copy(title = title, formError = null))
         }
     }
 
     fun selectCategory(category: CategoryDto) {
         _uiState.update { current ->
-            current.copy(formState = current.formState.copy(selectedCategory = category))
+            current.copy(formState = current.formState.copy(selectedCategory = category, formError = null))
         }
     }
 
     fun updatePrice(price: String) {
         _uiState.update { current ->
-            current.copy(formState = current.formState.copy(priceInput = price))
+            current.copy(formState = current.formState.copy(priceInput = price, formError = null))
         }
     }
 
@@ -372,7 +426,7 @@ class SellerViewModel(
     }
 
     // ==========================================
-    // FORM LANGKAH 3: 4 SUDUT FOTO WAJIB
+    // FORM LANGKAH 3: 4 SUDUT FOTO WAJIB + SUPABASE STORAGE
     // ==========================================
 
     fun setPhotoLocalUri(role: PhotoRole, uri: String) {
@@ -385,6 +439,44 @@ class SellerViewModel(
                 errorMessage = null,
             )
             current.copy(formState = current.formState.copy(photoSlots = updatedSlots))
+        }
+    }
+
+    fun uploadPhotoSlot(role: PhotoRole, localUri: String, bytes: ByteArray) {
+        pendingPhotoBytes[role] = bytes
+        val listingId = _uiState.value.formState.listingId.ifBlank { UUID.randomUUID().toString() }
+        _uiState.update { current ->
+            val updatedSlots = current.formState.photoSlots.toMutableMap()
+            val existing = updatedSlots[role] ?: PhotoSlotState(role = role)
+            updatedSlots[role] = existing.copy(
+                localUri = localUri,
+                uploadStatus = UploadSlotStatus.Uploading,
+                errorMessage = null,
+            )
+            current.copy(
+                formState = current.formState.copy(
+                    listingId = listingId,
+                    photoSlots = updatedSlots,
+                ),
+            )
+        }
+        viewModelScope.launch {
+            repository.uploadListingPhoto(listingId, role, bytes)
+                .onSuccess { remotePath ->
+                    updatePhotoSlotStatus(
+                        role = role,
+                        status = UploadSlotStatus.Uploaded,
+                        remotePath = remotePath,
+                        errorMessage = null,
+                    )
+                }
+                .onFailure { err ->
+                    updatePhotoSlotStatus(
+                        role = role,
+                        status = UploadSlotStatus.Failed,
+                        errorMessage = err.message ?: "Gagal mengunggah foto. Tekan Coba Lagi.",
+                    )
+                }
         }
     }
 
@@ -407,6 +499,12 @@ class SellerViewModel(
     }
 
     fun retryPhotoSlot(role: PhotoRole) {
+        val cachedBytes = pendingPhotoBytes[role]
+        val slot = _uiState.value.formState.photoSlots[role]
+        if (cachedBytes != null && !slot?.localUri.isNullOrBlank()) {
+            uploadPhotoSlot(role, slot!!.localUri!!, cachedBytes)
+            return
+        }
         _uiState.update { current ->
             val updatedSlots = current.formState.photoSlots.toMutableMap()
             val existing = updatedSlots[role] ?: PhotoSlotState(role = role)
@@ -419,6 +517,7 @@ class SellerViewModel(
     }
 
     fun clearPhotoSlot(role: PhotoRole) {
+        pendingPhotoBytes.remove(role)
         _uiState.update { current ->
             val updatedSlots = current.formState.photoSlots.toMutableMap()
             updatedSlots[role] = PhotoSlotState(role = role)
@@ -427,7 +526,7 @@ class SellerViewModel(
     }
 
     // ==========================================
-    // FORM LANGKAH 3 / PRATINJAU: ATURAN KONTEN
+    // FORM LANGKAH 4: SIMPAN DRAF & TERBITKAN KE SUPABASE
     // ==========================================
 
     fun toggleContentRules(agreed: Boolean) {
@@ -436,59 +535,232 @@ class SellerViewModel(
         }
     }
 
-    // ==========================================
-    // FORM LANGKAH 4 / PUBLIKASI: TERBITKAN LISTING KE PRODUK SAYA
-    // ==========================================
+    fun saveDraft(onComplete: () -> Unit = {}) {
+        val currentForm = _uiState.value.formState
+        if (currentForm.title.isBlank() || (currentForm.priceIdr ?: 0) <= 0 || currentForm.selectedCategory == null) {
+            _uiState.update {
+                it.copy(
+                    formState = it.formState.copy(
+                        formError = "Lengkapi judul, kategori, dan harga sebelum menyimpan draf.",
+                    ),
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(formState = it.formState.copy(isSavingDraft = true, formError = null)) }
+            repository.upsertListing(currentForm, publish = false)
+                .onSuccess { saved ->
+                    applySavedListingToState(saved, currentForm, SellerTabFilter.DRAF, "Draf berhasil disimpan.")
+                    onComplete()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            formState = it.formState.copy(
+                                isSavingDraft = false,
+                                formError = err.message ?: "Gagal menyimpan draf ke server.",
+                            ),
+                        )
+                    }
+                }
+        }
+    }
 
-    /**
-     * Menerbitkan listing yang diisi Seller dari Form ke daftar Produk Saya.
-     * Mengonversi SellerListingFormState menjadi ProductDto aktual dan menambahkannya ke listings.
-     */
-    fun publishCurrentListing(): Boolean {
+    fun publishCurrentListing(onSuccess: () -> Unit = {}): Boolean {
         val currentForm = _uiState.value.formState
         if (currentForm.title.isBlank() || (currentForm.priceIdr ?: 0) <= 0) {
+            _uiState.update {
+                it.copy(
+                    formState = it.formState.copy(
+                        formError = "Lengkapi judul dan harga pakaian terlebih dahulu.",
+                    ),
+                )
+            }
             return false
         }
+        if (currentForm.selectedCategory == null) {
+            val fallbackCategory = _uiState.value.categories.firstOrNull()
+            if (fallbackCategory == null) {
+                _uiState.update {
+                    it.copy(
+                        formState = it.formState.copy(
+                            formError = "Kategori pakaian belum dipilih.",
+                        ),
+                    )
+                }
+                return false
+            }
+            _uiState.update { it.copy(formState = it.formState.copy(selectedCategory = fallbackCategory)) }
+        }
 
-        val frontPhotoPath = currentForm.photoSlots[PhotoRole.FRONT]?.localUri
-            ?: currentForm.photoSlots[PhotoRole.FRONT]?.remoteObjectPath
+        val formToSubmit = _uiState.value.formState
+        viewModelScope.launch {
+            _uiState.update { it.copy(formState = it.formState.copy(isPublishing = true, formError = null)) }
+            repository.upsertListing(formToSubmit, publish = true)
+                .onSuccess { saved ->
+                    pendingPhotoBytes.clear()
+                    applySavedListingToState(
+                        saved = saved,
+                        submittedForm = formToSubmit,
+                        targetTab = SellerTabFilter.TERSEDIA,
+                        message = "Listing diterbitkan dan masuk antrean moderasi.",
+                    )
+                    onSuccess()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            formState = it.formState.copy(
+                                isPublishing = false,
+                                formError = err.message ?: "Gagal menerbitkan listing ke Supabase.",
+                            ),
+                            errorMessage = err.message ?: "Gagal menerbitkan listing ke Supabase.",
+                        )
+                    }
+                }
+        }
+        return true
+    }
 
-        val newProduct = ProductDto(
-            listingId = currentForm.listingId.ifBlank { UUID.randomUUID().toString() },
-            sellerId = "current-user",
-            categoryId = currentForm.selectedCategory?.categoryId ?: "cat-atasan",
-            title = currentForm.title,
-            description = currentForm.defectDescription,
-            priceIdr = currentForm.priceIdr ?: 0,
-            districtCode = currentForm.selectedDistrict.code,
-            sizeLabel = currentForm.factorySize.label,
-            sizeFilterCode = currentForm.factorySize.label.lowercase(),
-            conditionCode = currentForm.condition.code,
-            defectDescription = currentForm.defectDescription.ifBlank { null },
-            availabilityStatus = AvailabilityStatus.AVAILABLE.dbValue,
-            swapEnabled = currentForm.swapEnabled,
-        )
+    private fun applySavedListingToState(
+        saved: ProductDto,
+        submittedForm: SellerListingFormState,
+        targetTab: SellerTabFilter,
+        message: String,
+    ) {
+        val frontPhoto = submittedForm.photoSlots[PhotoRole.FRONT]?.remoteObjectPath
+            ?.let(repository::resolvePhotoUrl)
+            ?: submittedForm.photoSlots[PhotoRole.FRONT]?.localUri
 
         _uiState.update { current ->
-            val updatedListings = listOf(newProduct) + current.listings.filterNot { it.listingId == newProduct.listingId }
-            val updatedPhotosMap = if (!frontPhotoPath.isNullOrBlank()) {
-                current.listingPhotosMap + (newProduct.listingId to frontPhotoPath)
+            val updatedListings = listOf(saved) + current.listings.filterNot { it.listingId == saved.listingId }
+            val updatedPhotosMap = if (!frontPhoto.isNullOrBlank()) {
+                current.listingPhotosMap + (saved.listingId to frontPhoto)
             } else {
                 current.listingPhotosMap
             }
             current.copy(
                 listings = updatedListings,
                 listingPhotosMap = updatedPhotosMap,
-                selectedTab = SellerTabFilter.TERSEDIA,
-                headerInfo = current.headerInfo.copy(
-                    listingCount = updatedListings.size
-                ),
+                selectedTab = targetTab,
+                headerInfo = current.headerInfo.copy(listingCount = updatedListings.size),
                 formState = SellerListingFormState(listingId = UUID.randomUUID().toString()),
                 currentStep = 1,
+                actionMessage = message,
+                errorMessage = null,
             )
         }
-        return true
     }
+
+    // ==========================================
+    // TAWARAN MASUK (ATOMIC RPC) & PESANAN COD
+    // ==========================================
+
+    fun acceptOffer(offerId: String, onAccepted: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingAction = true, errorMessage = null, actionMessage = null) }
+            repository.acceptOfferAndLockListing(offerId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            actionMessage = "Tawaran diterima! Listing otomatis dikunci menjadi Dipesan dan jadwal COD aktif.",
+                        )
+                    }
+                    loadSellerData()
+                    onAccepted()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            errorMessage = err.message ?: "Gagal menerima tawaran.",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun rejectOffer(offerId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingAction = true, errorMessage = null, actionMessage = null) }
+            repository.rejectOffer(offerId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            actionMessage = "Tawaran ditolak.",
+                        )
+                    }
+                    loadOrdersAndOffers()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            errorMessage = err.message ?: "Gagal menolak tawaran.",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun counterOffer(
+        offer: SellerOfferItem,
+        newAmountIdr: Int,
+        newMeetingAt: String,
+        newMeetingPlace: String,
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingAction = true, errorMessage = null, actionMessage = null) }
+            repository.counterOffer(offer, newAmountIdr, newMeetingAt, newMeetingPlace)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            actionMessage = "Tawaran balik berhasil dikirim ke ${offer.buyerName}.",
+                        )
+                    }
+                    loadOrdersAndOffers()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            errorMessage = err.message ?: "Gagal mengirim tawaran balik.",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun completeCodOrder(agreementId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingAction = true, errorMessage = null, actionMessage = null) }
+            repository.completeCodOrder(agreementId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            actionMessage = "Pesanan COD ditandai selesai dan produk berubah menjadi Terjual.",
+                        )
+                    }
+                    loadSellerData()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAction = false,
+                            errorMessage = err.message ?: "Gagal menyelesaikan pesanan COD.",
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun formatCmValue(value: Double): String =
+        if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
 
     companion object {
         fun defaultDemoListings(): List<ProductDto> = listOf(

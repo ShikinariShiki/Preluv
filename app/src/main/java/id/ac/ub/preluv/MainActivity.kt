@@ -9,6 +9,8 @@ import androidx.lifecycle.lifecycleScope
 import id.ac.ub.preluv.core.config.PreLuvSupabaseClient
 import id.ac.ub.preluv.feature.admin.AdminGraphContributor
 import id.ac.ub.preluv.feature.auth.authGraphContributor
+import id.ac.ub.preluv.feature.buyer.BuyerGraphContributor
+import id.ac.ub.preluv.feature.seller.SellerGraphContributor
 import id.ac.ub.preluv.navigation.PreLuvNavHost
 import id.ac.ub.preluv.ui.theme.PreLuvTheme
 import io.github.jan.supabase.auth.handleDeeplinks
@@ -25,6 +27,8 @@ class MainActivity : ComponentActivity() {
                 PreLuvNavHost(
                     sessionProvider = appContainer.authSessionProvider,
                     authGraphBuilder = authGraphContributor,
+                    buyerGraphBuilder = BuyerGraphContributor,
+                    sellerGraphBuilder = SellerGraphContributor,
                     adminGraphBuilder = AdminGraphContributor,
                 )
             }
