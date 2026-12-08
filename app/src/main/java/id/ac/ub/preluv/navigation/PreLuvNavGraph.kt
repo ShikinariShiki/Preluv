@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import id.ac.ub.preluv.core.i18n.LocalPreLuvStrings
 import id.ac.ub.preluv.core.session.AuthSessionProvider
+import id.ac.ub.preluv.core.session.LocalAppPreferences
 import id.ac.ub.preluv.core.session.PendingAuthAction
 import id.ac.ub.preluv.feature.buyer.BuyerStubEntry
 import id.ac.ub.preluv.feature.seller.buildSellerGraph
@@ -58,6 +60,21 @@ fun PreLuvNavHost(
     adminGraphBuilder: ModuleGraphContributor? = null,
 ) {
     val colors = PreLuvColors.current
+    val appPreferences = LocalAppPreferences.current
+
+    LaunchedEffect(sessionProvider) {
+        val refreshed = sessionProvider.refreshSession().getOrNull() ?: sessionProvider.sessionState.value
+        val userId = refreshed.userId
+        val hasSetup = !userId.isNullOrBlank() &&
+            (appPreferences.hasCompletedSetup(userId) || !refreshed.homeDistrictCode.isNullOrBlank())
+        if (refreshed.isAuthenticated && hasSetup) {
+            navController.navigate(PreLuvRoutes.BUYER_HOME) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -94,7 +111,8 @@ fun NavGraphBuilder.authGraph(
             primaryActionLabel = strings.continueAsGuest,
             onPrimaryAction = {
                 navController.navigate(PreLuvRoutes.BUYER_HOME) {
-                    popUpTo(PreLuvRoutes.ONBOARDING) { inclusive = true }
+                    popUpTo(navController.graph.id) { inclusive = true }
+                    launchSingleTop = true
                 }
             },
             secondaryActionLabel = strings.signInCta,

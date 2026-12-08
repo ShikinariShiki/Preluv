@@ -196,7 +196,8 @@ class BuyerModuleTest {
         advanceUntilIdle()
         repository.sendMessage("conv-01", failedMsg.body, originalReqId).getOrThrow()
 
-        assertEquals(initialServerCount + 1, dataSource.messages.size)
+        // 1 retried buyer message + 1 reactive seller auto-reply (with zero duplicate clientRequestId rows)
+        assertEquals(initialServerCount + 2, dataSource.messages.size)
         assertEquals(1, dataSource.messages.count { it.clientRequestId == originalReqId })
     }
 
@@ -363,12 +364,18 @@ private class FakeBuyerAuthSessionProvider(
     override suspend fun checkListingAvailability(listingId: String): Result<AvailabilityStatus> =
         Result.success(AvailabilityStatus.AVAILABLE)
 
-    override fun updateLocalProfile(displayName: String?, homeDistrictCode: String?, role: UserRole?) {
+    override fun updateLocalProfile(
+        displayName: String?,
+        homeDistrictCode: String?,
+        role: UserRole?,
+        avatarUrl: String?,
+    ) {
         _sessionState.update {
             it.copy(
                 displayName = displayName ?: it.displayName,
                 homeDistrictCode = homeDistrictCode ?: it.homeDistrictCode,
                 role = role ?: it.role,
+                avatarUrl = avatarUrl ?: it.avatarUrl,
             )
         }
     }

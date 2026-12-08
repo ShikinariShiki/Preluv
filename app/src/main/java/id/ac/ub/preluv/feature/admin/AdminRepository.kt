@@ -31,6 +31,7 @@ import id.ac.ub.preluv.core.session.AuthSessionState
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.UUID
@@ -102,6 +103,8 @@ interface AdminRepository {
         homeDistrictCode: String?,
     ): Result<Unit> = Result.success(Unit)
 
+    suspend fun uploadAvatar(bytes: ByteArray): Result<String> = Result.success("")
+
     fun resolvePhotoUrl(objectPath: String): String?
 }
 
@@ -163,6 +166,11 @@ interface AdminDataSource {
         displayName: String,
         homeDistrictCode: String?,
     ) {}
+
+    suspend fun uploadAvatar(
+        userId: String,
+        bytes: ByteArray,
+    ): String = ""
 
     fun resolvePhotoUrl(objectPath: String): String?
 }
@@ -441,6 +449,31 @@ class SupabaseAdminDataSource(
             }) {
                 filter { eq("user_id", userId) }
             }
+    }
+
+    override suspend fun uploadAvatar(
+        userId: String,
+        bytes: ByteArray,
+    ): String {
+        val objectPath = "profiles/$userId/avatar.jpg"
+        client.storage.from("avatars").upload(
+            path = objectPath,
+            data = bytes,
+        ) {
+            upsert = true
+        }
+        val base = supabaseConfig.supabaseUrl.trimEnd('/')
+        if (!base.startsWith("https://") && !base.startsWith("http://")) {
+            throw IllegalStateException("URL Supabase tidak valid.")
+        }
+        val publicUrl = "$base/storage/v1/object/public/avatars/$objectPath?v=${System.currentTimeMillis()}"
+        client.from("profiles")
+            .update({
+                set("avatar_url", publicUrl)
+            }) {
+                filter { eq("user_id", userId) }
+            }
+        return publicUrl
     }
 
     override fun resolvePhotoUrl(objectPath: String): String? {
@@ -1101,6 +1134,19 @@ class DefaultAdminRepository(
             displayName = trimmedName,
             homeDistrictCode = homeDistrictCode,
         )
+    }
+
+    override suspend fun uploadAvatar(bytes: ByteArray): Result<String> = runCatching {
+        val userId = requireAuthenticatedUserId()
+        require(bytes.isNotEmpty()) { "Foto profil kosong. Pilih ulang foto." }
+        val publicUrl = dataSource.uploadAvatar(
+            userId = userId,
+            bytes = bytes,
+        )
+        if (publicUrl.isNotBlank()) {
+            sessionProvider.updateLocalProfile(avatarUrl = publicUrl)
+        }
+        publicUrl
     }
 
     override fun resolvePhotoUrl(objectPath: String): String? =

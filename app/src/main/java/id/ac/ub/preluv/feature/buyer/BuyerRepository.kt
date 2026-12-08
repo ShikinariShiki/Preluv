@@ -49,6 +49,12 @@ interface BuyerRepository {
         clientRequestId: String,
     ): Result<MessageDto>
 
+    suspend fun appendDemoSellerReply(
+        conversationId: String,
+        sellerId: String,
+        body: String,
+    ): Result<MessageDto>
+
     suspend fun submitOffer(
         conversationId: String,
         listingId: String,
@@ -528,12 +534,12 @@ class InMemorySampleBuyerDataSource : BuyerDataSource {
     )
 
     private val profiles = mutableListOf(
-        PublicProfileDto("user-rizqi", "Rizqi", DistrictOption.LOWOKWARU.code),
-        PublicProfileDto("user-dimas", "Dimas", DistrictOption.SUKUN.code),
-        PublicProfileDto("user-rina", "Rina", DistrictOption.LOWOKWARU.code),
-        PublicProfileDto("user-fajar", "Fajar", DistrictOption.BLIMBING.code),
-        PublicProfileDto("user-nadia", "Nadia", DistrictOption.KLOJEN.code),
-        PublicProfileDto("user-bella", "Bella", DistrictOption.LOWOKWARU.code),
+        PublicProfileDto("user-rizqi", "Rizqi Pratama", DistrictOption.LOWOKWARU.code),
+        PublicProfileDto("user-dimas", "Dimas Saputra", DistrictOption.SUKUN.code),
+        PublicProfileDto("user-rina", "Rina Kartika", DistrictOption.LOWOKWARU.code),
+        PublicProfileDto("user-fajar", "Fajar Nugroho", DistrictOption.BLIMBING.code),
+        PublicProfileDto("user-nadia", "Nadia Putri", DistrictOption.KLOJEN.code),
+        PublicProfileDto("user-bella", "Bella Anggraini", DistrictOption.LOWOKWARU.code),
     )
 
     val products = mutableListOf(
@@ -788,12 +794,21 @@ class InMemorySampleBuyerDataSource : BuyerDataSource {
     )
 
     val conversations = mutableListOf(
-        ConversationDto("conv-01", "list-flanel-01", "guest-or-sample", "user-rizqi", "2026-11-26T12:00:00Z"),
+        ConversationDto("conv-01", "list-flanel-01", "guest-or-sample", "user-rizqi", "2026-11-26T12:02:00Z"),
+        ConversationDto("conv-02", "list-kardigan-03", "guest-or-sample", "user-rina", "2026-11-26T11:45:00Z"),
+        ConversationDto("conv-03", "list-denim-02", "guest-or-sample", "user-dimas", "2026-11-26T10:30:00Z"),
+        ConversationDto("conv-04", "list-linen-05", "guest-or-sample", "user-nadia", "2026-11-26T09:15:00Z"),
     )
 
     val messages = mutableListOf(
-        MessageDto("msg-1", "conv-01", "guest-or-sample", "req-init-1", "Kak, kemeja flanelnya masih tersedia?", "2026-11-26T12:00:00Z"),
-        MessageDto("msg-2", "conv-01", "user-rizqi", "req-init-2", "Masih ada kak, siap COD di sekitar UB Lowokwaru.", "2026-11-26T12:02:00Z"),
+        MessageDto("msg-1", "conv-01", "guest-or-sample", "req-init-1", "Halo kak, kemeja flanel kotaknya masih ready?", "2026-11-26T12:00:00Z"),
+        MessageDto("msg-2", "conv-01", "user-rizqi", "req-init-2", "Halo kak! Masih ready ya, bahan katun tebal dan kancing lengkap semua. Siap COD di Gerbang Veteran UB atau Suhat.", "2026-11-26T12:02:00Z"),
+        MessageDto("msg-3", "conv-02", "guest-or-sample", "req-init-3", "Kak, kardigan rajut cream-nya ada minus atau benang ketarik?", "2026-11-26T11:40:00Z"),
+        MessageDto("msg-4", "conv-02", "user-rina", "req-init-4", "Aman kak, baru dipakai 2 kali ke kampus. Rajutnya halus dan tidak berbulu, bisa dicek langsung waktu ketemuan di Perpus Pusat UB.", "2026-11-26T11:45:00Z"),
+        MessageDto("msg-5", "conv-03", "guest-or-sample", "req-init-5", "Mas, jaket denim washed ukuran L lebar dadanya berapa cm ya?", "2026-11-26T10:25:00Z"),
+        MessageDto("msg-6", "conv-03", "user-dimas", "req-init-6", "Lebar dada 58 cm dan panjang 68 cm kak, pas buat tinggi 168-175 cm. Resleting masih mulus lancar.", "2026-11-26T10:30:00Z"),
+        MessageDto("msg-7", "conv-04", "guest-or-sample", "req-init-7", "Kak, blus linen sage-nya masih bisa nego tipis untuk COD Klojen?", "2026-11-26T09:10:00Z"),
+        MessageDto("msg-8", "conv-04", "user-nadia", "req-init-8", "Boleh kak, kalau ambil hari ini sekitar Alun-Alun Malang atau Kayutangan bisa lepas Rp50.000 ya.", "2026-11-26T09:15:00Z"),
     )
 
     val offers = mutableListOf(
@@ -1112,8 +1127,16 @@ class DefaultBuyerRepository(
 
         val catalogProducts = mergedLiveProducts + demoProductsRemapped
 
+        val demoConversationsRaw = if (dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && userId != null) {
+            demoFallbackDataSource.conversations.filter {
+                it.buyerId == userId || it.buyerId == "guest-or-sample" || it.sellerId == userId
+            }
+        } else {
+            emptyList()
+        }
+
         val liveProfiles = runCatching { dataSource.fetchPublicProfiles() }.getOrDefault(emptyList())
-        val demoProfiles = if (shouldAttachDemoCatalog) {
+        val demoProfiles = if (shouldAttachDemoCatalog || demoConversationsRaw.isNotEmpty()) {
             demoFallbackDataSource.fetchPublicProfiles()
         } else {
             emptyList()
@@ -1136,12 +1159,6 @@ class DefaultBuyerRepository(
 
         val conversationsRaw = if (userId != null || dataSource.sourceMode == BuyerDataSourceMode.SAMPLE_OFFLINE) {
             runCatching { dataSource.fetchConversations(userId ?: "guest-or-sample") }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
-
-        val demoConversationsRaw = if (dataSource.sourceMode == BuyerDataSourceMode.LIVE_SUPABASE && userId != null) {
-            demoFallbackDataSource.conversations.filter { it.buyerId == userId || it.sellerId == userId }
         } else {
             emptyList()
         }
@@ -1466,6 +1483,20 @@ class DefaultBuyerRepository(
             senderId = userId,
             clientRequestId = clientRequestId,
             body = cleanBody,
+        )
+    }
+
+    override suspend fun appendDemoSellerReply(
+        conversationId: String,
+        sellerId: String,
+        body: String,
+    ): Result<MessageDto> = runCatching {
+        val activeSource = if (isDemoConversationId(conversationId)) demoFallbackDataSource else dataSource
+        activeSource.insertMessageIdempotent(
+            conversationId = conversationId,
+            senderId = sellerId,
+            clientRequestId = "seller-reply-${UUID.randomUUID()}",
+            body = body.trim(),
         )
     }
 

@@ -12,9 +12,9 @@ import java.util.UUID
 enum class SellerTabFilter(val label: String, val availabilityStatus: AvailabilityStatus) {
     TERSEDIA("Tersedia", AvailabilityStatus.AVAILABLE),
     DIPESAN("Dipesan", AvailabilityStatus.RESERVED),
-    DRAF("Draf", AvailabilityStatus.DRAFT),
+    DRAF("Draft", AvailabilityStatus.DRAFT),
     TERJUAL("Terjual", AvailabilityStatus.SOLD),
-    ARSIP("Arsip", AvailabilityStatus.ARCHIVED);
+    ARSIP("Archive", AvailabilityStatus.ARCHIVED);
 
     companion object {
         fun fromAvailability(status: String?): SellerTabFilter {

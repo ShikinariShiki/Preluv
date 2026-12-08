@@ -256,7 +256,7 @@ class AuthModuleTest {
                     userId = "google-id-token-user",
                     email = "kevin@ub.ac.id",
                     displayName = "Kevin",
-                    homeDistrictCode = DistrictOption.LOWOKWARU.code,
+                    homeDistrictCode = null,
                     emailVerified = true,
                 )
                 sessionProvider.emitSession(authSession)
@@ -457,12 +457,14 @@ class AuthModuleTest {
             displayName: String?,
             homeDistrictCode: String?,
             role: UserRole?,
+            avatarUrl: String?,
         ) {
             _sessionState.update { current ->
                 current.copy(
                     displayName = displayName ?: current.displayName,
                     homeDistrictCode = homeDistrictCode ?: current.homeDistrictCode,
                     role = role ?: current.role,
+                    avatarUrl = avatarUrl ?: current.avatarUrl,
                 )
             }
         }

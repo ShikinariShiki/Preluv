@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,11 +50,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +69,7 @@ import id.ac.ub.preluv.core.model.AvailabilityStatus
 import id.ac.ub.preluv.core.model.DistrictOption
 import id.ac.ub.preluv.core.model.MeasurementType
 import id.ac.ub.preluv.core.model.PhotoRole
+import id.ac.ub.preluv.core.session.LocalAppPreferences
 import id.ac.ub.preluv.core.session.PreLuvLanguage
 import id.ac.ub.preluv.ui.components.GlassCircleIconButton
 import id.ac.ub.preluv.ui.components.LiquidGlassFloatingNav
@@ -72,6 +77,8 @@ import id.ac.ub.preluv.ui.components.PreLuvButton
 import id.ac.ub.preluv.ui.components.PreLuvButtonVariant
 import id.ac.ub.preluv.ui.components.PreLuvHairlineIcons
 import id.ac.ub.preluv.ui.components.PreLuvNavTab
+import id.ac.ub.preluv.ui.components.PreLuvSpotlightStep
+import id.ac.ub.preluv.ui.components.PreLuvSpotlightTour
 import id.ac.ub.preluv.ui.components.PreLuvStatusPill
 import id.ac.ub.preluv.ui.components.PreLuvStatusTone
 import id.ac.ub.preluv.ui.components.PreLuvTextField
@@ -101,44 +108,79 @@ fun BuyerCatalogScreen(
 ) {
     val colors = PreLuvColors.current
     val strings = PreLuvStrings.current
+    val appPreferences = LocalAppPreferences.current
+    val userId = uiState.currentUserId
     val districtBadge = uiState.filterState.districtCode
         ?.takeIf { it.isNotBlank() }
         ?.let { DistrictOption.displayLabel(it) }
         ?: strings.allAreas
 
-    Scaffold(
-        containerColor = colors.background,
-        bottomBar = {
-            LiquidGlassFloatingNav(
-                activeTab = PreLuvNavTab.Jelajah,
-                showAdminTab = showAdminTab,
-                onTabSelected = onNavigateTab,
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(horizontal = PreLuvSpacing.Lg),
-        ) {
-            Spacer(modifier = Modifier.height(PreLuvSpacing.Sm))
+    var showSpotlightTour by remember(uiState.isAuthenticated, userId) {
+        mutableStateOf(
+            uiState.isAuthenticated && userId != null && !appPreferences.hasSeenTour(userId),
+        )
+    }
+    var tourStepIndex by remember(userId) { mutableIntStateOf(0) }
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var searchBarRect by remember { mutableStateOf<Rect?>(null) }
+    var categoryTabsRect by remember { mutableStateOf<Rect?>(null) }
+    var navBarRect by remember { mutableStateOf<Rect?>(null) }
 
-            // Top user + district + tour + favorites row matching Figma Page 03 Row 2 Screen 1
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+    fun toLocalRect(rootRect: Rect?): Rect? = rootRect?.translate(-rootOrigin.x, -rootOrigin.y)
+    fun navSliceRect(index: Int): Rect? {
+        val nav = toLocalRect(navBarRect) ?: return null
+        val count = if (showAdminTab) 5 else 4
+        val sliceWidth = nav.width / count
+        return Rect(
+            left = nav.left + sliceWidth * index + 8f,
+            top = nav.top + 8f,
+            right = nav.left + sliceWidth * (index + 1) - 8f,
+            bottom = nav.bottom - 8f,
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                rootOrigin = coords.positionInRoot()
+            },
+    ) {
+        Scaffold(
+            containerColor = colors.background,
+            bottomBar = {
+                LiquidGlassFloatingNav(
+                    activeTab = PreLuvNavTab.Jelajah,
+                    showAdminTab = showAdminTab,
+                    onTabSelected = onNavigateTab,
+                    modifier = Modifier.onGloballyPositioned { coords ->
+                        navBarRect = coords.boundsInRoot()
+                    },
+                )
+            },
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = PreLuvSpacing.Lg),
             ) {
+                Spacer(modifier = Modifier.height(PreLuvSpacing.Sm))
+
+                // Top user + district + tour + favorites row matching Figma Page 03 Row 2 Screen 1
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BuyerAvatarCircle(
-                        displayName = uiState.currentDisplayName,
-                        size = 38.dp,
-                        showOnlineDot = uiState.isAuthenticated,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BuyerAvatarCircle(
+                            displayName = uiState.currentDisplayName,
+                            size = 38.dp,
+                        )
                     Column {
                         Text(
                             text = uiState.currentDisplayName,
@@ -181,7 +223,11 @@ fun BuyerCatalogScreen(
 
             // Search bar + crisp rounded-10dp Filter action
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        searchBarRect = coords.boundsInRoot()
+                    },
                 horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -230,6 +276,9 @@ fun BuyerCatalogScreen(
 
             // Horizontal category segmented tiles
             LazyRow(
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    categoryTabsRect = coords.boundsInRoot()
+                },
                 horizontalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
             ) {
                 item(key = "cat_all") {
@@ -309,6 +358,90 @@ fun BuyerCatalogScreen(
                     }
                 }
             }
+        }
+        }
+
+        if (showSpotlightTour && userId != null) {
+            val isEn = strings.language == PreLuvLanguage.EN
+            val tourSteps = remember(searchBarRect, categoryTabsRect, navBarRect, rootOrigin, showAdminTab, isEn) {
+                listOf(
+                    PreLuvSpotlightStep(
+                        id = "search_filter",
+                        title = if (isEn) "Search & Filter Sizes" else "Cari & Filter Ukuran",
+                        body = if (isEn) {
+                            "Find student listings by keyword, Malang district, size, or price range."
+                        } else {
+                            "Cari pakaian atau saring berdasarkan kategori, kecamatan Malang, dan harga."
+                        },
+                        targetRect = toLocalRect(searchBarRect),
+                        cornerRadius = 12.dp,
+                    ),
+                    PreLuvSpotlightStep(
+                        id = "category_tabs",
+                        title = if (isEn) "Quick Category Tabs" else "Pilih Kategori Cepat",
+                        body = if (isEn) {
+                            "Tap a category tile to browse tops, shirts, outerwear, bottoms, or knits."
+                        } else {
+                            "Ketuk kategori untuk melihat atasan, kemeja, luaran, bawahan, atau rajut."
+                        },
+                        targetRect = toLocalRect(categoryTabsRect),
+                        cornerRadius = 10.dp,
+                    ),
+                    PreLuvSpotlightStep(
+                        id = "nav_pesan",
+                        title = if (isEn) "Chat & COD Offers" else "Chat & Tawar COD",
+                        body = if (isEn) {
+                            "Message sellers directly and agree on safe campus COD spots in Pesan."
+                        } else {
+                            "Diskusikan kondisi pakaian dan atur titik temu COD yang aman di tab Pesan."
+                        },
+                        targetRect = navSliceRect(1),
+                        cornerRadius = 14.dp,
+                    ),
+                    PreLuvSpotlightStep(
+                        id = "nav_jual",
+                        title = if (isEn) "Sell Your Preloved" else "Jual Pakaian Preloved",
+                        body = if (isEn) {
+                            "Upload photos and exact centimeter measurements in the Jual tab."
+                        } else {
+                            "Unggah foto pakaian yang jarang dipakai dan lengkapi ukuran sentimeternya."
+                        },
+                        targetRect = navSliceRect(2),
+                        cornerRadius = 14.dp,
+                    ),
+                    PreLuvSpotlightStep(
+                        id = "nav_akun",
+                        title = if (isEn) "Account & Preferences" else "Kelola Akun & Profil",
+                        body = if (isEn) {
+                            "Manage your profile photo, Malang district, language, and theme in Akun."
+                        } else {
+                            "Atur foto profil, kecamatan asal, bahasa, dan tema aplikasi di tab Akun."
+                        },
+                        targetRect = navSliceRect(3),
+                        cornerRadius = 14.dp,
+                    ),
+                )
+            }
+            PreLuvSpotlightTour(
+                steps = tourSteps,
+                currentStepIndex = tourStepIndex,
+                onNext = {
+                    if (tourStepIndex < tourSteps.lastIndex) {
+                        tourStepIndex += 1
+                    } else {
+                        appPreferences.markTourSeen(userId)
+                        showSpotlightTour = false
+                    }
+                },
+                onSkip = {
+                    appPreferences.markTourSeen(userId)
+                    showSpotlightTour = false
+                },
+                onFinish = {
+                    appPreferences.markTourSeen(userId)
+                    showSpotlightTour = false
+                },
+            )
         }
     }
 }
@@ -494,7 +627,7 @@ private fun BuyerEmptyCatalogState(
                 Box(
                     modifier = Modifier
                         .size(104.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(PreLuvRadius.Large))
                         .background(colors.stage),
                     contentAlignment = Alignment.Center,
                 ) {

@@ -44,11 +44,11 @@ enum class AccountStatus(val dbValue: String) {
 }
 
 enum class AvailabilityStatus(val dbValue: String, val labelId: String) {
-    DRAFT("draft", "Draf"),
+    DRAFT("draft", "Draft"),
     AVAILABLE("available", "Tersedia"),
     RESERVED("reserved", "Dipesan"),
     SOLD("sold", "Terjual"),
-    ARCHIVED("archived", "Diarsipkan");
+    ARCHIVED("archived", "Archive");
 
     companion object {
         fun fromDb(value: String?): AvailabilityStatus =
@@ -157,6 +157,7 @@ data class ProfileDto(
     @SerialName("display_name") val displayName: String,
     @SerialName("phone") val phone: String? = null,
     @SerialName("home_district_code") val homeDistrictCode: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("role") val role: String = UserRole.USER.dbValue,
     @SerialName("email_verified_at") val emailVerifiedAt: String? = null,
     @SerialName("account_status") val accountStatus: String = AccountStatus.ACTIVE.dbValue,

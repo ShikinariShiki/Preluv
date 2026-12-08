@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean minimalist clothes hanger hook and shoulders -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M50,33.5c0,-2.76 2.24,-5 5,-5c2.76,0 5,2.24 5,5c0,2.15 -1.35,3.98 -3.25,4.68L54,39.2v2.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,42L31,55.5c-1.8,1.05 -1.05,3.8 1.05,3.8h43.9c2.1,0 2.85,-2.75 1.05,-3.8L54,42z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+    <!-- Crisp P monogram centered below hanger bar -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48,79V64.5h6.5c2.76,0 5,2.02 5,4.5s-2.24,4.5 -5,4.5H48"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.4" />
+</vector>

@@ -1,7 +1,10 @@
 package id.ac.ub.preluv.feature.seller
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,10 +26,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.PhotoRole
@@ -67,6 +75,7 @@ private data class PendingPhotoEditSession(
     val sourceBytes: ByteArray,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SellerPhotoUploadScreen(
     onNext: () -> Unit,
@@ -85,6 +94,8 @@ fun SellerPhotoUploadScreen(
     val formState = uiState?.formState ?: localFormState
 
     var pendingRole by remember { mutableStateOf<PhotoRole?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pickerSheetRole by remember { mutableStateOf<PhotoRole?>(null) }
     var activeEditorSession by remember { mutableStateOf<PendingPhotoEditSession?>(null) }
 
     fun slotTitleFor(role: PhotoRole): String = when (role) {
@@ -98,11 +109,27 @@ fun SellerPhotoUploadScreen(
         }
     }
 
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-    ) { uri ->
-        val role = pendingRole ?: return@rememberLauncherForActivityResult
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun recordSlotReadFailure(role: PhotoRole, uri: Uri, errMsg: String) {
+        if (viewModel != null) {
+            viewModel.setPhotoLocalUri(role, uri.toString())
+            viewModel.updatePhotoSlotStatus(
+                role = role,
+                status = UploadSlotStatus.Failed,
+                errorMessage = errMsg,
+            )
+        } else {
+            val updated = localFormState.photoSlots.toMutableMap()
+            updated[role] = PhotoSlotState(
+                role = role,
+                localUri = uri.toString(),
+                uploadStatus = UploadSlotStatus.Failed,
+                errorMessage = errMsg,
+            )
+            localFormState = localFormState.copy(photoSlots = updated)
+        }
+    }
+
+    fun loadUriIntoEditor(role: PhotoRole, uri: Uri) {
         scope.launch {
             val bytes = withContext(Dispatchers.IO) {
                 runCatching {
@@ -121,30 +148,89 @@ fun SellerPhotoUploadScreen(
                 } else {
                     "Gagal membaca file foto. Pilih ulang foto."
                 }
-                if (viewModel != null) {
-                    viewModel.setPhotoLocalUri(role, uri.toString())
-                    viewModel.updatePhotoSlotStatus(
-                        role = role,
-                        status = UploadSlotStatus.Failed,
-                        errorMessage = errMsg,
-                    )
-                } else {
-                    val updated = localFormState.photoSlots.toMutableMap()
-                    updated[role] = PhotoSlotState(
-                        role = role,
-                        localUri = uri.toString(),
-                        uploadStatus = UploadSlotStatus.Failed,
-                        errorMessage = errMsg,
-                    )
-                    localFormState = localFormState.copy(photoSlots = updated)
-                }
+                recordSlotReadFailure(role, uri, errMsg)
             }
         }
     }
 
-    fun openPickerFor(role: PhotoRole) {
+    val galleryPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val role = pendingRole ?: return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
+        loadUriIntoEditor(role, uri)
+    }
+
+    val takePictureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success ->
+        val role = pendingRole ?: return@rememberLauncherForActivityResult
+        val uri = pendingCameraUri ?: return@rememberLauncherForActivityResult
+        pendingCameraUri = null
+        if (!success) return@rememberLauncherForActivityResult
+        loadUriIntoEditor(role, uri)
+    }
+
+    fun launchCameraFor(role: PhotoRole) {
         pendingRole = role
-        photoPicker.launch("image/*")
+        val tempUri = runCatching {
+            val cameraDir = File(context.cacheDir, "camera_photos").apply { mkdirs() }
+            val tempFile = File.createTempFile("preluv_${role.name.lowercase()}_", ".jpg", cameraDir)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", tempFile)
+        }.getOrNull()
+
+        if (tempUri == null) {
+            val errMsg = if (isEn) {
+                "Camera storage is not available right now."
+            } else {
+                "Penyimpanan kamera belum siap. Coba pilih dari galeri."
+            }
+            recordSlotReadFailure(role, Uri.EMPTY, errMsg)
+            return
+        }
+
+        pendingCameraUri = tempUri
+        takePictureLauncher.launch(tempUri)
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val role = pendingRole ?: return@rememberLauncherForActivityResult
+        if (granted) {
+            launchCameraFor(role)
+        } else {
+            val errMsg = if (isEn) {
+                "Camera permission is required to take a photo."
+            } else {
+                "Izin kamera diperlukan untuk mengambil foto."
+            }
+            recordSlotReadFailure(role, Uri.EMPTY, errMsg)
+        }
+    }
+
+    fun startCameraFlow(role: PhotoRole) {
+        pendingRole = role
+        val hasCameraPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasCameraPermission) {
+            launchCameraFor(role)
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    fun startGalleryFlow(role: PhotoRole) {
+        pendingRole = role
+        galleryPicker.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+        )
+    }
+
+    fun openPickerFor(role: PhotoRole) {
+        pickerSheetRole = role
     }
 
     fun openEditorForExisting(role: PhotoRole) {
@@ -210,7 +296,7 @@ fun SellerPhotoUploadScreen(
                     text = if (formState.isSavingDraft) {
                         if (isEn) "Saving..." else "Menyimpan..."
                     } else {
-                        if (isEn) "Save Draft" else "Simpan Draf"
+                        if (isEn) "Save Draft" else "Simpan Draft"
                     },
                     onClick = {
                         if (viewModel != null) {
@@ -399,6 +485,91 @@ fun SellerPhotoUploadScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+
+    pickerSheetRole?.let { targetRole ->
+        ModalBottomSheet(
+            onDismissRequest = { pickerSheetRole = null },
+            containerColor = colors.surface,
+            contentColor = colors.textPrimary,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = if (isEn) "Choose Photo Source" else "Pilih Sumber Foto",
+                    style = PreLuvTypography.SectionTitle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                    ),
+                    color = colors.textPrimary,
+                )
+
+                Surface(
+                    onClick = {
+                        pickerSheetRole = null
+                        startCameraFlow(targetRole)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.stage,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = PreLuvHairlineIcons.Camera,
+                            contentDescription = null,
+                            tint = colors.actionPrimary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Text(
+                            text = if (isEn) "Take Photo (Camera)" else "Ambil Foto (Kamera)",
+                            style = PreLuvTypography.Body.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = {
+                        pickerSheetRole = null
+                        startGalleryFlow(targetRole)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.stage,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoLibrary,
+                            contentDescription = null,
+                            tint = colors.actionPrimary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Text(
+                            text = if (isEn) "Choose from Gallery" else "Pilih dari Galeri",
+                            style = PreLuvTypography.Body.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
+            }
         }
     }
 

@@ -34,6 +34,11 @@ class AdminViewModel(
                             ?: "Pengguna PreLuv",
                         currentEmail = session.email.orEmpty(),
                         currentDistrictCode = session.homeDistrictCode,
+                        currentAvatarUrl = if (session.isAuthenticated && session.userId != null) {
+                            session.avatarUrl
+                        } else {
+                            null
+                        },
                     )
                 }
                 refreshAll()
@@ -618,6 +623,37 @@ class AdminViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun uploadProfileAvatar(
+        bytes: ByteArray,
+        onSaved: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            repository.uploadAvatar(bytes)
+                .onSuccess { publicUrl ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            currentAvatarUrl = publicUrl.takeIf { url -> url.isNotBlank() }
+                                ?: it.currentAvatarUrl,
+                            feedbackMessage = "Foto profil berhasil diperbarui.",
+                        )
+                    }
+                    if (publicUrl.isNotBlank()) {
+                        onSaved(publicUrl)
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = err.message ?: "Gagal mengunggah foto profil.",
+                        )
+                    }
+                }
         }
     }
 

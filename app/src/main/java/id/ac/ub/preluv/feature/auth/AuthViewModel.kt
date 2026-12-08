@@ -516,6 +516,18 @@ class AuthViewModel(
             }
         }
 
+        if (!session.homeDistrictCode.isNullOrBlank()) {
+            val consumed = sessionProvider.consumePendingAction()
+            _events.emit(
+                AuthNavigationEvent.NavigateTo(
+                    route = consumed?.targetRoute ?: PreLuvRoutes.BUYER_HOME,
+                    popUpToRoute = PreLuvRoutes.ONBOARDING,
+                    inclusive = true,
+                ),
+            )
+            return
+        }
+
         // Always transition smoothly into the welcoming Account Setup screen so new accounts
         // pick role + Malang area, and returning accounts can confirm or change their saved area.
         _events.emit(AuthNavigationEvent.NavigateTo(PreLuvRoutes.DISTRICT_PICKER))

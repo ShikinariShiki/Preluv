@@ -161,6 +161,7 @@ data class AdminUiState(
     val currentDisplayName: String = "Pengguna PreLuv",
     val currentEmail: String = "",
     val currentDistrictCode: String? = null,
+    val currentAvatarUrl: String? = null,
     val sourceMode: AdminDataSourceMode = AdminDataSourceMode.SAMPLE_OFFLINE,
     val metrics: AdminDashboardMetrics = AdminDashboardMetrics(),
     val categories: List<CategoryDto> = emptyList(),

@@ -1,7 +1,17 @@
 package id.ac.ub.preluv.feature.admin
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +42,10 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -41,6 +53,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,9 +68,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import id.ac.ub.preluv.core.common.formatRupiah
 import id.ac.ub.preluv.core.i18n.PreLuvStrings
 import id.ac.ub.preluv.core.model.CategoryDto
@@ -257,7 +281,7 @@ fun AdminDashboardScreen(
                         ProfileGroupDivider()
                         ProfileMenuRow(
                             icon = Icons.Outlined.Flag,
-                            title = "Antrean Laporan",
+                            title = "Antrian Laporan",
                             rightValue = "${uiState.metrics.openReportsCount} tiket",
                             onClick = onOpenReportsQueue,
                         )
@@ -477,7 +501,7 @@ fun AdminCategoriesScreen(
 }
 
 /**
- * Screen 3: MOD-3 Antrean Moderasi Produk
+ * Screen 3: MOD-3 Antrian Moderasi Produk
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -558,7 +582,7 @@ fun AdminModerationQueueScreen(
             if (uiState.filteredModerationProducts.isEmpty()) {
                 item(key = "empty_mod_queue") {
                     AdminEmptyStateCard(
-                        title = "Antrean Kosong",
+                        title = "Antrian Kosong",
                         description = "Belum ada produk dengan status ${uiState.moderationFilter.label}.",
                     )
                 }
@@ -921,7 +945,7 @@ fun AdminModerationDetailScreen(
 }
 
 /**
- * Screen 5: MOD-3 Antrean Laporan Pelanggaran
+ * Screen 5: MOD-3 Antrian Laporan Pelanggaran
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1136,12 +1160,14 @@ fun AdminReportsQueueScreen(
  * in PreLuv V3 Light and Dark tokens, with hairline icons, live ID/EN language toggle,
  * live Theme selector, Manage Profile, COD appointments, and Sign Out -> Onboarding redirect.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileHomeScreen(
     uiState: AdminUiState,
     onNavigateTab: (PreLuvNavTab) -> Unit,
     onOpenAuth: () -> Unit,
     onOpenManageProfile: () -> Unit,
+    onUploadAvatar: (ByteArray) -> Unit = {},
     onOpenSecurityAndBlocks: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -1155,9 +1181,70 @@ fun ProfileHomeScreen(
 ) {
     val colors = PreLuvColors.current
     val strings = PreLuvStrings.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val appPreferences = LocalAppPreferences.current
     val prefsState by appPreferences.state.collectAsStateWithLifecycle()
     val isEn = strings.language == PreLuvLanguage.EN
+
+    var showAvatarSheet by remember { mutableStateOf(false) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    fun handlePickedAvatarUri(uri: Uri) {
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                decodeAndCompressAvatar(context, uri)
+            }
+            if (bytes != null) {
+                onUploadAvatar(bytes)
+            }
+        }
+    }
+
+    val takePictureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        pendingCameraUri = null
+        if (success && capturedUri != null) {
+            handlePickedAvatarUri(capturedUri)
+        }
+    }
+
+    fun launchCameraCapture() {
+        val dir = File(context.cacheDir, "camera_photos").apply { mkdirs() }
+        val tempFile = File.createTempFile("avatar_", ".jpg", dir)
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            tempFile,
+        )
+        pendingCameraUri = uri
+        takePictureLauncher.launch(uri)
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            launchCameraCapture()
+        }
+    }
+
+    val galleryPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            handlePickedAvatarUri(uri)
+        }
+    }
+
+    val activeUserId = uiState.currentUserId?.takeIf { uiState.isAuthenticated }
+    val avatarUrl = if (activeUserId != null) {
+        uiState.currentAvatarUrl ?: appPreferences.getAvatarUrl(activeUserId)
+    } else {
+        null
+    }
 
     val districtLabel = uiState.currentDistrictCode?.takeIf { it.isNotBlank() }?.let {
         DistrictOption.displayLabel(it)
@@ -1232,30 +1319,73 @@ fun ProfileHomeScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(60.dp)
-                                .clip(CircleShape)
-                                .background(colors.actionSelected),
-                            contentAlignment = Alignment.Center,
+                                .size(64.dp)
+                                .clickable {
+                                    if (uiState.isAuthenticated && activeUserId != null) {
+                                        showAvatarSheet = true
+                                    } else {
+                                        onOpenAuth()
+                                    }
+                                },
                         ) {
-                            if (uiState.isAuthenticated) {
-                                val initial = uiState.currentDisplayName
-                                    .trim()
-                                    .firstOrNull()
-                                    ?.uppercaseChar()
-                                    ?.toString()
-                                    ?: "P"
-                                Text(
-                                    text = initial,
-                                    style = PreLuvTypography.ScreenTitle,
-                                    color = colors.actionSelectedFg,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = PreLuvHairlineIcons.User,
-                                    contentDescription = null,
-                                    tint = colors.actionSelectedFg,
-                                    modifier = Modifier.size(26.dp),
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.actionSelected)
+                                    .align(Alignment.Center),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (uiState.isAuthenticated && activeUserId != null) {
+                                    if (!avatarUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(avatarUrl)
+                                                .crossfade(true)
+                                                .build(),
+                                            contentDescription = "Foto Profil",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    } else {
+                                        val initial = uiState.currentDisplayName
+                                            .trim()
+                                            .firstOrNull()
+                                            ?.uppercaseChar()
+                                            ?.toString()
+                                            ?: "P"
+                                        Text(
+                                            text = initial,
+                                            style = PreLuvTypography.ScreenTitle,
+                                            color = colors.actionSelectedFg,
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = PreLuvHairlineIcons.User,
+                                        contentDescription = null,
+                                        tint = colors.actionSelectedFg,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
+                            }
+                            if (uiState.isAuthenticated && activeUserId != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .align(Alignment.BottomEnd)
+                                        .clip(CircleShape)
+                                        .background(colors.surface)
+                                        .border(1.dp, colors.borderSubtle, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = PreLuvHairlineIcons.Camera,
+                                        contentDescription = "Ubah Foto Profil",
+                                        tint = colors.textPrimary,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                }
                             }
                         }
 
@@ -1405,6 +1535,141 @@ fun ProfileHomeScreen(
                 }
             }
         }
+    }
+
+    if (showAvatarSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAvatarSheet = false },
+            containerColor = colors.surface,
+            contentColor = colors.textPrimary,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = PreLuvSpacing.Lg, vertical = PreLuvSpacing.Md),
+                verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
+            ) {
+                Text(
+                    text = "Foto Profil",
+                    style = PreLuvTypography.SectionTitle,
+                    color = colors.textPrimary,
+                )
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            showAvatarSheet = false
+                            val hasCamera = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasCamera) {
+                                launchCameraCapture()
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.background,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = PreLuvHairlineIcons.Camera,
+                            contentDescription = null,
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "Ambil Foto (Kamera)",
+                            style = PreLuvTypography.Body.copy(fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            showAvatarSheet = false
+                            galleryPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.background,
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Image,
+                            contentDescription = null,
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "Pilih dari Galeri",
+                            style = PreLuvTypography.Body.copy(fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(PreLuvSpacing.Sm))
+            }
+        }
+    }
+}
+
+private fun decodeAndCompressAvatar(context: Context, uri: Uri): ByteArray? {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    val rawWidth = bounds.outWidth
+    val rawHeight = bounds.outHeight
+    if (rawWidth <= 0 || rawHeight <= 0) return null
+
+    var sampleSize = 1
+    while ((rawWidth / sampleSize) > 1024 || (rawHeight / sampleSize) > 1024) {
+        sampleSize *= 2
+    }
+    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    val decoded = resolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, decodeOpts)
+    } ?: return null
+
+    val maxDim = 512
+    val scale = minOf(maxDim.toFloat() / decoded.width, maxDim.toFloat() / decoded.height, 1f)
+    val targetWidth = (decoded.width * scale).toInt().coerceAtLeast(1)
+    val targetHeight = (decoded.height * scale).toInt().coerceAtLeast(1)
+    val scaled = if (scale < 1f) {
+        Bitmap.createScaledBitmap(decoded, targetWidth, targetHeight, true).also {
+            if (it !== decoded) decoded.recycle()
+        }
+    } else {
+        decoded
+    }
+
+    return ByteArrayOutputStream().use { out ->
+        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        scaled.recycle()
+        out.toByteArray()
     }
 }
 

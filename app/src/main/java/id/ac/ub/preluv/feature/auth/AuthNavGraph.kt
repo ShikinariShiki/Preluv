@@ -300,7 +300,14 @@ private fun NavHostController.navigateSafe(
 
     navigate(target) {
         launchSingleTop = true
-        if (popUpToRoute != null && graph.findNode(popUpToRoute) != null) {
+        val shouldClearGraph = target == PreLuvRoutes.BUYER_HOME ||
+            target == PreLuvRoutes.SELLER_HOME ||
+            popUpToRoute == PreLuvRoutes.ONBOARDING
+        if (shouldClearGraph) {
+            popUpTo(graph.id) {
+                this.inclusive = true
+            }
+        } else if (popUpToRoute != null && graph.findNode(popUpToRoute) != null) {
             popUpTo(popUpToRoute) {
                 this.inclusive = inclusive
             }

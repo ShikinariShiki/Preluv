@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import id.ac.ub.preluv.core.common.formatRupiah
 import id.ac.ub.preluv.core.model.AvailabilityStatus
 import id.ac.ub.preluv.core.model.OfferStatus
+import id.ac.ub.preluv.core.model.ProductDto
 import id.ac.ub.preluv.core.session.AuthSessionProvider
 import id.ac.ub.preluv.core.session.PendingAuthAction
 import id.ac.ub.preluv.navigation.PreLuvRoutes
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -529,6 +531,17 @@ class BuyerViewModel(
                         ),
                     )
                 }
+                val activeThread = _uiState.value.activeChat
+                val isDemoOrOffline = _uiState.value.sourceMode == BuyerDataSourceMode.SAMPLE_OFFLINE ||
+                    conversationId.startsWith("conv-")
+                if (isDemoOrOffline && activeThread != null && activeThread.conversation.conversationId == conversationId) {
+                    triggerDemoSellerReply(
+                        conversationId = conversationId,
+                        userText = body,
+                        product = activeThread.product,
+                        sellerId = activeThread.conversation.sellerId,
+                    )
+                }
             }.onFailure { err ->
                 _uiState.update { current ->
                     val currentThread = current.activeChat ?: return@update current
@@ -548,6 +561,85 @@ class BuyerViewModel(
                     )
                 }
             }
+        }
+    }
+
+    private suspend fun triggerDemoSellerReply(
+        conversationId: String,
+        userText: String,
+        product: ProductDto,
+        sellerId: String,
+    ) {
+        _uiState.update { it.copy(isSellerTyping = true) }
+        delay(1600L)
+
+        val replyBody = buildContextAwareSellerReply(userText, product)
+        val savedReply = repository.appendDemoSellerReply(
+            conversationId = conversationId,
+            sellerId = sellerId,
+            body = replyBody,
+        ).getOrNull()
+
+        val replyMessage = if (savedReply != null) {
+            ChatMessage.fromDto(savedReply)
+        } else {
+            ChatMessage(
+                localId = "demo-reply-${UUID.randomUUID()}",
+                messageId = null,
+                conversationId = conversationId,
+                senderId = sellerId,
+                clientRequestId = "demo-reply-${UUID.randomUUID()}",
+                body = replyBody,
+                sentAt = Instant.now().toString(),
+                sendStatus = MessageSendStatus.SENT,
+            )
+        }
+
+        _uiState.update { current ->
+            val currentThread = current.activeChat
+            val updatedActive = if (currentThread != null && currentThread.conversation.conversationId == conversationId) {
+                currentThread.copy(messages = currentThread.messages + replyMessage)
+            } else {
+                currentThread
+            }
+            val updatedThreads = current.chatThreads.map { summary ->
+                if (summary.conversationId == conversationId) {
+                    summary.copy(lastMessageBody = replyBody)
+                } else {
+                    summary
+                }
+            }
+            current.copy(
+                isSellerTyping = false,
+                activeChat = updatedActive,
+                chatThreads = updatedThreads,
+            )
+        }
+    }
+
+    private fun buildContextAwareSellerReply(
+        userText: String,
+        product: ProductDto,
+    ): String {
+        val text = userText.lowercase()
+        val priceFormatted = formatRupiah(product.priceIdr)
+        return when {
+            listOf("halo", "hai", "permisi", "pagi", "siang", "sore", "malam", "ready", "masih", "ada").any { it in text } ->
+                "Halo kak! ${product.title} masih ready ya, kondisi ${product.conditionCode.lowercase()}. Mau tanya detail ukuran atau langsung atur COD?"
+            listOf("ukuran", "ld", "cm", "size", "panjang", "muat", "fit").any { it in text } ->
+                "Untuk size labelnya ${product.sizeLabel} kak. Detail ukuran sentimeternya sudah tercantum di halaman produk, kalau butuh difotokan ulang pakai meteran kabari saja ya."
+            listOf("nego", "harga", "kurang", "bisa", "pas", "tawar", "diskon").any { it in text } ->
+                "Harga pasnya $priceFormatted kak, tapi kalau ambil lewat COD di sekitar kampus UB boleh nego tipis kok. Langsung ajukan tawaran lewat tombol Tawar ya!"
+            listOf("cacat", "kondisi", "noda", "minus", "sobek", "luntur").any { it in text } ->
+                if (!product.defectDescription.isNullOrBlank()) {
+                    "Kondisinya ${product.conditionCode.lowercase()} kak, minusnya cuma: ${product.defectDescription} Selain itu aman dan siap pakai."
+                } else {
+                    "Kondisinya ${product.conditionCode.lowercase()} tanpa noda atau sobek kak, selalu dicuci bersih dan disimpan rapi."
+                }
+            listOf("cod", "ketemuan", "ub", "suhat", "veteran", "perpus", "klojen", "lowokwaru").any { it in text } ->
+                "Bisa banget kak! Aku biasa COD di Gerbang Veteran UB, Perpus Pusat UB, atau area Suhat jam 13.00-17.00 WIB. Mau ketemuan hari apa?"
+            else ->
+                "Siap kak, terima kasih sudah chat! ${product.title} tersedia untuk COD area Malang. Kabari saja kalau mau tanya ukuran atau langsung ajukan tawaran ya."
         }
     }
 
@@ -687,6 +779,23 @@ class BuyerViewModel(
                 }
                 loadConversation(convId)
                 refreshAll()
+                val isDemoOrOffline = _uiState.value.sourceMode == BuyerDataSourceMode.SAMPLE_OFFLINE ||
+                    convId.startsWith("conv-")
+                val activeThread = _uiState.value.activeChat
+                if (isDemoOrOffline) {
+                    val product = activeThread?.product
+                    val sellerId = activeThread?.conversation?.sellerId ?: "user-rizqi"
+                    if (product != null) {
+                        viewModelScope.launch {
+                            triggerDemoSellerReply(
+                                conversationId = convId,
+                                userText = "tawaran nego harga ${formatRupiah(amount)} cod di $place",
+                                product = product,
+                                sellerId = sellerId,
+                            )
+                        }
+                    }
+                }
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(

@@ -193,36 +193,21 @@ internal fun BuyerAvatarCircle(
     displayName: String,
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
-    showOnlineDot: Boolean = false,
 ) {
     val colors = PreLuvColors.current
     val initial = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
-    Box(modifier = modifier.size(size)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .background(colors.actionSelected),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = initial,
-                style = PreLuvTypography.Control.copy(fontWeight = FontWeight.Bold),
-                color = colors.actionSelectedFg,
-            )
-        }
-        if (showOnlineDot) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .align(Alignment.BottomEnd)
-                    .clip(CircleShape)
-                    .background(colors.surface)
-                    .padding(1.5.dp)
-                    .clip(CircleShape)
-                    .background(colors.actionPrimary),
-            )
-        }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(colors.actionSelected),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initial,
+            style = PreLuvTypography.Control.copy(fontWeight = FontWeight.Bold),
+            color = colors.actionSelectedFg,
+        )
     }
 }
 

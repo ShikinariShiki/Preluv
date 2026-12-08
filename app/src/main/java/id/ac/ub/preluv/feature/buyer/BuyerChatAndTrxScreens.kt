@@ -1,5 +1,10 @@
 package id.ac.ub.preluv.feature.buyer
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +49,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -363,7 +372,7 @@ fun BuyerChatScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val sellerName = thread?.sellerProfile?.displayName ?: "Penjual"
-                            BuyerAvatarCircle(displayName = sellerName, size = 28.dp, showOnlineDot = true)
+                            BuyerAvatarCircle(displayName = sellerName, size = 28.dp)
                             Column {
                                 Text(
                                     text = sellerName,
@@ -527,7 +536,7 @@ fun BuyerChatScreen(
                         Surface(
                             onClick = onSendMessage,
                             modifier = Modifier.size(44.dp),
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(12.dp),
                             color = colors.actionPrimary,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -560,7 +569,16 @@ fun BuyerChatScreen(
             return@Scaffold
         }
 
+        val listState = rememberLazyListState()
+        val totalListItems = thread.messages.size + thread.offers.size + (if (uiState.isSellerTyping) 1 else 0)
+        LaunchedEffect(totalListItems) {
+            if (totalListItems > 0) {
+                listState.animateScrollToItem(totalListItems - 1)
+            }
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -610,6 +628,67 @@ fun BuyerChatScreen(
                     onCancelOffer = { onCancelOffer(offerItem.offerId) },
                     onOpenCodSummary = onOpenCodSummary,
                 )
+            }
+
+            if (uiState.isSellerTyping) {
+                item(key = "seller_typing_indicator") {
+                    SellerTypingBubble(
+                        counterpartyName = thread.sellerProfile?.displayName ?: "Penjual",
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SellerTypingBubble(
+    counterpartyName: String,
+) {
+    val colors = PreLuvColors.current
+    val transition = rememberInfiniteTransition(label = "seller_typing_transition")
+    val dotOffsets = listOf(0, 150, 300).map { delayMs ->
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = -5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 480, delayMillis = delayMs),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "typing_dot_$delayMs",
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        BuyerAvatarCircle(displayName = counterpartyName, size = 28.dp)
+        Spacer(modifier = Modifier.width(8.dp))
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = 18.dp,
+                topEnd = 18.dp,
+                bottomStart = 4.dp,
+                bottomEnd = 18.dp,
+            ),
+            color = colors.chatIn,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                dotOffsets.forEach { offsetState ->
+                    Box(
+                        modifier = Modifier
+                            .offset(y = offsetState.value.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(colors.chatInFg.copy(alpha = 0.72f)),
+                    )
+                }
             }
         }
     }

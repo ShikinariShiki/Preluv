@@ -118,11 +118,64 @@ class AppPreferences(context: Context? = null) {
         setThemeMode(next)
     }
 
+    fun hasCompletedSetup(userId: String): Boolean {
+        if (userId.isBlank()) return false
+        return prefs?.getBoolean("${KEY_SETUP_COMPLETED_PREFIX}$userId", false) ?: false
+    }
+
+    fun markSetupCompleted(userId: String) {
+        if (userId.isBlank()) return
+        prefs?.edit()?.putBoolean("${KEY_SETUP_COMPLETED_PREFIX}$userId", true)?.apply()
+    }
+
+    fun hasSeenTour(userId: String): Boolean {
+        if (userId.isBlank()) return false
+        return prefs?.getBoolean("${KEY_TOUR_SEEN_PREFIX}$userId", false) ?: false
+    }
+
+    fun markTourSeen(userId: String) {
+        if (userId.isBlank()) return
+        prefs?.edit()?.putBoolean("${KEY_TOUR_SEEN_PREFIX}$userId", true)?.apply()
+    }
+
+    fun getAvatarUrl(userId: String): String? {
+        if (userId.isBlank()) return null
+        return prefs?.getString("${KEY_AVATAR_URL_PREFIX}$userId", null)
+    }
+
+    fun setAvatarUrl(userId: String, url: String?) {
+        if (userId.isBlank()) return
+        prefs?.edit()?.apply {
+            if (url.isNullOrBlank()) {
+                remove("${KEY_AVATAR_URL_PREFIX}$userId")
+            } else {
+                putString("${KEY_AVATAR_URL_PREFIX}$userId", url)
+            }
+        }?.apply()
+    }
+
+    fun hasRequestedLocation(): Boolean =
+        prefs?.getBoolean(KEY_LOCATION_REQUESTED, false) ?: false
+
+    fun markLocationRequested() {
+        prefs?.edit()?.putBoolean(KEY_LOCATION_REQUESTED, true)?.apply()
+    }
+
+    fun clearActiveUserCache() {
+        prefs?.edit()?.remove(KEY_PREFERRED_MODE)?.apply()
+        _preferredMode.value = UserPreferredMode.BOTH
+        _state.update { it.copy(preferredMode = UserPreferredMode.BOTH) }
+    }
+
     companion object {
         private const val PREFS_NAME = "preluv_app_preferences"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_PREFERRED_MODE = "preferred_mode"
+        private const val KEY_SETUP_COMPLETED_PREFIX = "setup_completed_"
+        private const val KEY_TOUR_SEEN_PREFIX = "tour_seen_"
+        private const val KEY_AVATAR_URL_PREFIX = "avatar_url_"
+        private const val KEY_LOCATION_REQUESTED = "location_requested"
 
         @Volatile
         private var instance: AppPreferences? = null

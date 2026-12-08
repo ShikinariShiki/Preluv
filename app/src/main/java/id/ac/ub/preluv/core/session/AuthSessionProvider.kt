@@ -27,6 +27,7 @@ data class AuthSessionState(
     val userId: String? = null,
     val email: String? = null,
     val displayName: String? = null,
+    val avatarUrl: String? = null,
     val role: UserRole = UserRole.USER,
     val homeDistrictCode: String? = null,
     val preferredMode: String? = null,
@@ -52,6 +53,7 @@ interface AuthSessionProvider {
         displayName: String? = null,
         homeDistrictCode: String? = null,
         role: UserRole? = null,
+        avatarUrl: String? = null,
     )
 
     fun updatePreferredMode(preferredMode: String?) {}
@@ -131,12 +133,16 @@ class DefaultAuthSessionProvider(
             ?: user.userMetadata?.get("display_name")?.toString()?.trim('"')?.takeIf { it.isNotBlank() }
             ?: user.userMetadata?.get("name")?.toString()?.trim('"')?.takeIf { it.isNotBlank() }
 
+        val resolvedAvatarUrl = profile?.avatarUrl
+            ?: if (isSameUser) previous.avatarUrl else null
+
         val updated = AuthSessionState(
             isAuthenticated = true,
             isGuest = false,
             userId = user.id,
             email = user.email,
             displayName = resolvedDisplayName,
+            avatarUrl = resolvedAvatarUrl,
             role = UserRole.fromDb(profile?.role),
             homeDistrictCode = resolvedDistrict,
             preferredMode = if (isSameUser) previous.preferredMode else null,
@@ -163,12 +169,14 @@ class DefaultAuthSessionProvider(
         displayName: String?,
         homeDistrictCode: String?,
         role: UserRole?,
+        avatarUrl: String?,
     ) {
         _sessionState.update { current ->
             current.copy(
                 displayName = displayName ?: current.displayName,
                 homeDistrictCode = homeDistrictCode ?: current.homeDistrictCode,
                 role = role ?: current.role,
+                avatarUrl = avatarUrl ?: current.avatarUrl,
             )
         }
     }

@@ -266,12 +266,18 @@ private class FakeAuthSessionProvider(
     override suspend fun checkListingAvailability(listingId: String): Result<AvailabilityStatus> =
         Result.success(AvailabilityStatus.AVAILABLE)
 
-    override fun updateLocalProfile(displayName: String?, homeDistrictCode: String?, role: UserRole?) {
+    override fun updateLocalProfile(
+        displayName: String?,
+        homeDistrictCode: String?,
+        role: UserRole?,
+        avatarUrl: String?,
+    ) {
         _state.update {
             it.copy(
                 displayName = displayName ?: it.displayName,
                 homeDistrictCode = homeDistrictCode ?: it.homeDistrictCode,
                 role = role ?: it.role,
+                avatarUrl = avatarUrl ?: it.avatarUrl,
             )
         }
     }

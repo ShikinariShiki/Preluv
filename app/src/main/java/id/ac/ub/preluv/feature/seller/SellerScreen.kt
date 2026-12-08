@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checkroom
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -171,7 +173,7 @@ fun SellerScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = PreLuvHairlineIcons.PlusCircle,
+                            imageVector = Icons.Outlined.Add,
                             contentDescription = null,
                             tint = colors.actionPrimaryFg,
                             modifier = Modifier.size(18.dp),
@@ -352,7 +354,9 @@ fun SellerScreen(
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(PreLuvSpacing.Sm),
-                            modifier = Modifier.padding(PreLuvSpacing.Lg),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
                         ) {
                             Text(
                                 text = if (state.listings.isEmpty()) {
@@ -362,6 +366,8 @@ fun SellerScreen(
                                 },
                                 style = PreLuvTypography.SectionTitle,
                                 color = colors.textPrimary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
                                 text = if (isEn) {
@@ -371,13 +377,16 @@ fun SellerScreen(
                                 },
                                 style = PreLuvTypography.Body,
                                 color = colors.textSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(modifier = Modifier.height(PreLuvSpacing.Sm))
                             PreLuvButton(
                                 text = strings.sellerNewListing,
-                                leadingIcon = PreLuvHairlineIcons.PlusCircle,
+                                leadingIcon = Icons.Outlined.Add,
                                 onClick = onAddProduct,
                                 variant = PreLuvButtonVariant.Primary,
+                                shape = RoundedCornerShape(12.dp),
                             )
                         }
                     }
@@ -495,7 +504,7 @@ fun SellerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = if (isEn) "Archive Listing?" else "Arsipkan Listing?",
+                                text = if (isEn) "Archive Listing?" else "Archive Listing?",
                                 style = PreLuvTypography.ScreenTitle.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 18.sp,
@@ -546,7 +555,7 @@ fun SellerScreen(
                                     text = if (isEn) {
                                         "You can reactivate it anytime from the Archived tab."
                                     } else {
-                                        "Listing dapat diaktifkan kembali kapan saja dari tab Arsip."
+                                        "Listing dapat diaktifkan kembali kapan saja dari tab Archive."
                                     },
                                     style = PreLuvTypography.Caption.copy(
                                         fontSize = 13.sp,
@@ -568,7 +577,7 @@ fun SellerScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             PreLuvButton(
-                                text = if (isEn) "Archive" else "Ya, Arsipkan",
+                                text = if (isEn) "Archive" else "Ya, Archive",
                                 onClick = {
                                     viewModel.archiveListing(targetProduct)
                                     onArchiveProduct(targetProduct)
@@ -680,7 +689,7 @@ private fun AvailableProductCard(
                     modifier = Modifier.weight(1f),
                 )
                 PreLuvButton(
-                    text = if (isEn) "Archive" else "Arsipkan",
+                    text = if (isEn) "Archive" else "Archive",
                     onClick = onArchive,
                     variant = PreLuvButtonVariant.DangerSoft,
                     modifier = Modifier.weight(1f),
@@ -827,7 +836,7 @@ private fun DraftProductCard(
                 SellerInlineMetaText(
                     parts = listOfNotNull(
                         categoryName,
-                        if (isEn) "Draft" else "Draf",
+                        if (isEn) "Draft" else "Draft",
                         if (photoCount > 0) {
                             if (isEn) "$photoCount photos" else "$photoCount foto"
                         } else {

@@ -295,6 +295,7 @@ data class BuyerUiState(
     val chatThreads: List<ChatThreadSummary> = emptyList(),
     val activeChat: ChatThreadState? = null,
     val chatInputText: String = "",
+    val isSellerTyping: Boolean = false,
     val simulateNextMessageFailure: Boolean = false,
     val agreements: List<CodSummary> = emptyList(),
     val selectedCod: CodSummary? = null,

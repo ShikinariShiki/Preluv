@@ -184,6 +184,9 @@ class ProfileViewModel(
                 onSuccess = {
                     repository.updatePreferredMode(chosenMode)
                     appPreferences?.setPreferredMode(chosenMode)
+                    sessionProvider.sessionState.value.userId?.let { userId ->
+                        appPreferences?.markSetupCompleted(userId)
+                    }
                     _uiState.update {
                         it.copy(
                             isSaving = false,

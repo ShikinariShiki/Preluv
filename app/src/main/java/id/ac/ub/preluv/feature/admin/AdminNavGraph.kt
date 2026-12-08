@@ -182,6 +182,13 @@ fun NavGraphBuilder.buildAdminGraph(
             },
             onOpenAuth = { navController.navigate(PreLuvRoutes.AUTH_WELCOME) },
             onOpenManageProfile = viewModel::openManageProfileSheet,
+            onUploadAvatar = { bytes ->
+                viewModel.uploadProfileAvatar(bytes) { publicUrl ->
+                    uiState.currentUserId?.let { uid ->
+                        appPreferences.setAvatarUrl(uid, publicUrl)
+                    }
+                }
+            },
             onOpenSecurityAndBlocks = { navController.navigate(PreLuvRoutes.ADMIN_BLOCKS) },
             onOpenNotifications = viewModel::openNotificationsSheet,
             onOpenAbout = viewModel::openAboutPreLuvSheet,
